@@ -185,3 +185,81 @@ test("reads a Sheets time value as hours and minutes", () => {
     "18:05",
   );
 });
+
+test("synchronizes timer and final results without rebuilding unrelated sheets", () => {
+  const fixture = require("./fixtures/six-player-tournament-history.json");
+  const spreadsheet = new Spreadsheet();
+  const script = createContext({ spreadsheet });
+  const tournament = structuredClone(fixture.tournament);
+  tournament.status = "live";
+  tournament.timerStartedAt = 1700000000000;
+  const second = structuredClone(tournament);
+  second.id = "another-tournament";
+  second.title = "Другой турнир";
+  const write = (state) =>
+    JSON.parse(
+      script
+        .doPost({
+          parameter: {
+            action: "write",
+            adminKey: "test-admin-key",
+            payload: JSON.stringify(state),
+          },
+        })
+        .getContent(),
+    );
+  const read = () =>
+    JSON.parse(script.doGet({ parameter: { action: "read" } }).getContent());
+
+  assert.equal(
+    write({ players: fixture.players, tournaments: [tournament, second] }).ok,
+    true,
+  );
+  const firstSheet = spreadsheet.getSheetByName(tournament.title);
+  const secondSheet = spreadsheet.getSheetByName(second.title);
+  const actionsSheet = spreadsheet.getSheetByName("Журнал действий");
+  const cleared = [];
+  for (const sheet of [firstSheet, secondSheet, actionsSheet]) {
+    const clear = sheet.clearContents.bind(sheet);
+    sheet.clearContents = () => {
+      cleared.push(sheet.getName());
+      clear();
+    };
+  }
+
+  let state = read().state;
+  state.tournaments[0].secondsRemaining = 123.456;
+  state.tournaments[0].timerStartedAt = null;
+  assert.equal(write(state).ok, true);
+  assert.deepEqual(cleared, []);
+  assert.equal(read().state.tournaments[0].secondsRemaining, 123.456);
+  assert.equal(read().state.tournaments[0].timerStartedAt, null);
+
+  state = read().state;
+  state.tournaments[0].timerStartedAt = 1700000001234;
+  assert.equal(write(state).ok, true);
+  assert.deepEqual(cleared, []);
+  assert.equal(read().state.tournaments[0].timerStartedAt, 1700000001234);
+
+  state = read().state;
+  state.tournaments[0].status = "finished";
+  state.tournaments[0].timerStartedAt = null;
+  state.tournaments[0].places[state.players[0].id] = 1;
+  assert.equal(write(state).ok, true);
+  assert.deepEqual(cleared, [tournament.title]);
+  const result = read().state;
+  assert.equal(result.tournaments[0].status, "finished");
+  assert.equal(result.tournaments[0].places[state.players[0].id], 1);
+  assert.deepEqual(result.tournaments[1], state.tournaments[1]);
+
+  const preservedTournament = structuredClone(result.tournaments[1]);
+  const preservedPlayers = structuredClone(result.players);
+  result.tournaments.splice(0, 1);
+  assert.equal(write(result).ok, true);
+  const afterDeletion = read().state;
+  assert.deepEqual(afterDeletion.tournaments, [preservedTournament]);
+  assert.deepEqual(afterDeletion.players, preservedPlayers);
+  assert.deepEqual(cleared, [tournament.title, "Журнал действий"]);
+  assert.equal(firstSheet.getName(), `Архив — ${tournament.title}`);
+  assert.equal(secondSheet.getName(), second.title);
+});

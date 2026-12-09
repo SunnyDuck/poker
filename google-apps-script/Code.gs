@@ -114,7 +114,9 @@ function doPost(event) {
     const spreadsheet = getConfiguredSpreadsheet_()
     const dataSheet = ensureDataSheet_(spreadsheet)
     const revision = Number(dataSheet.getRange('B3').getValue()) || 0
-    writeReadableState_(spreadsheet, state, dataSheet)
+    const previousState = String(dataSheet.getRange('B4').getValue()) === READABLE_SCHEMA_VERSION
+      ? readState_(spreadsheet, dataSheet) : null
+    writeReadableState_(spreadsheet, state, dataSheet, previousState)
     dataSheet.getRange('B3').setValue(revision + 1)
     return output_({ ok: true, revision: revision + 1 })
   } catch (error) {
@@ -327,16 +329,54 @@ function readTournamentSheet_(sheet) {
   return tournament
 }
 
-function writeReadableState_(spreadsheet, state, dataSheet) {
-  writePlayersSheet_(spreadsheet, state.players)
+function stableStateJson_(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableStateJson_).join(',') + ']'
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(function (key) {
+      return JSON.stringify(key) + ':' + stableStateJson_(value[key])
+    }).join(',') + '}'
+  }
+  return JSON.stringify(value)
+}
+
+function sameState_(left, right) {
+  return stableStateJson_(left) === stableStateJson_(right)
+}
+
+function withoutTimer_(tournament) {
+  const result = Object.assign({}, tournament)
+  delete result.secondsRemaining
+  delete result.timerStartedAt
+  return result
+}
+
+function writeReadableState_(spreadsheet, state, dataSheet, previousState) {
+  const playersChanged = !previousState || !sameState_(state.players, previousState.players)
+  if (playersChanged) writePlayersSheet_(spreadsheet, state.players)
   const activeIds = state.tournaments.map(function (tournament) { return tournament.id })
+  const previousTournaments = {}
+  if (previousState) previousState.tournaments.forEach(function (tournament) { previousTournaments[tournament.id] = tournament })
+  const idsChanged = !previousState || !sameState_(activeIds, previousState.tournaments.map(function (tournament) { return tournament.id }))
   const playerNames = {}
   state.players.forEach(function (player) { playerNames[player.id] = player.name })
+  let actionsChanged = playersChanged || idsChanged
   state.tournaments.forEach(function (tournament) {
-    writeTournamentSheet_(spreadsheet, tournament, playerNames)
+    const previous = previousTournaments[tournament.id]
+    if (!playersChanged && previous && sameState_(tournament, previous)) return
+    const sheet = previous && !playersChanged && sameState_(withoutTimer_(tournament), withoutTimer_(previous))
+      ? findTournamentSheet_(spreadsheet, tournament.id) : null
+    if (sheet) {
+      sheet.getRange(13, 2, 2, 1).setValues([
+        [tournament.secondsRemaining],
+        [tournament.timerStartedAt === null ? '' : new Date(tournament.timerStartedAt).toISOString()],
+      ])
+    } else {
+      writeTournamentSheet_(spreadsheet, tournament, playerNames)
+    }
+    if (!previous || tournament.title !== previous.title || !sameState_(tournament.hands || [], previous.hands || [])) actionsChanged = true
   })
-  writeActionsSheet_(spreadsheet, state.tournaments, playerNames)
-  archiveInactiveTournamentSheets_(spreadsheet, activeIds)
+  if (actionsChanged) writeActionsSheet_(spreadsheet, state.tournaments, playerNames)
+  if (idsChanged) archiveInactiveTournamentSheets_(spreadsheet, activeIds)
 
   dataSheet.getRange('B4:B5').setValues([[READABLE_SCHEMA_VERSION], [JSON.stringify(activeIds)]])
   if (!dataSheet.isSheetHidden()) dataSheet.hideSheet()

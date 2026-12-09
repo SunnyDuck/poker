@@ -2,6 +2,7 @@
 import { useRouter } from "vue-router";
 
 import { formatTournamentDate } from "@/domain/time";
+import type { Tournament } from "@/domain/types";
 import { usePokerStore } from "@/stores/poker";
 const pokerStore = usePokerStore();
 
@@ -10,6 +11,18 @@ const router = useRouter();
 const addTournament = () => {
   const tournament = pokerStore.createTournament();
   router.push(`/admin/tournaments/${tournament.id}`);
+};
+const deleteTournament = (tournament: Tournament) => {
+  const archiveNotice =
+    pokerStore.googleSyncStatus === "local"
+      ? ""
+      : " Вкладка турнира в Google Таблице останется в архиве.";
+  if (
+    window.confirm(
+      `Удалить турнир «${tournament.title}»? Его результаты и раздачи исчезнут из приложения.${archiveNotice}`,
+    )
+  )
+    pokerStore.deleteTournament(tournament.id);
 };
 const statusLabel = (status: string) => {
   return status === "live"
@@ -75,13 +88,14 @@ const dateLabel = (date: string) => {
           :to="`/screen/${tournament.id}`"
           >Открыть табло</RouterLink
         >
+        <button
+          class="button button--danger"
+          :aria-label="`Удалить турнир ${tournament.title}`"
+          @click="deleteTournament(tournament)"
+        >
+          Удалить
+        </button>
       </div>
     </article>
-  </div>
-  <div class="admin__bottom">
-    <span class="muted">Сброс возвращает исходные демонстрационные данные.</span
-    ><button class="text-button danger-text" @click="pokerStore.resetDemo">
-      Сбросить демо
-    </button>
   </div>
 </template>

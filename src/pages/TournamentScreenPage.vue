@@ -4,7 +4,9 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import pokerChip from "@/assets/poker/chips.svg";
+import AchievementBadge from "@/components/AchievementBadge.vue";
 import KitIcon from "@/components/KitIcon.vue";
+import { calculateAchievements } from "@/domain/achievements";
 import {
   handPot,
   handStreets,
@@ -18,6 +20,8 @@ import { usePokerStore } from "@/stores/poker";
 const pokerStore = usePokerStore();
 
 const route = useRoute();
+
+const achievements = computed(() => calculateAchievements(pokerStore.state));
 
 const tournament = computed(() =>
   pokerStore.findTournament(String(route.params.id)),
@@ -144,13 +148,13 @@ const gameRoster = computed(() => {
       const tower = chip % chipTowers.length;
       chipTowers[tower] = (chipTowers[tower] ?? 0) + 1;
     }
-    const stackLabel =
+    const stackStatus =
       currentTournament.places[id] === 1
-        ? `Победитель · ${numberFormat.format(stack)}`
+        ? "Победитель"
         : currentTournament.places[id] != null
           ? `Место ${currentTournament.places[id]}`
           : currentTournament.gameInitialized
-            ? numberFormat.format(stack)
+            ? ""
             : "Ожидает старта";
     const diagonal =
       Math.abs(Math.cos(radians)) > 0.5 && Math.abs(Math.sin(radians)) > 0.5;
@@ -173,10 +177,7 @@ const gameRoster = computed(() => {
         pokerStore.state.players.find((person) => person.id === id)?.name ??
         "Участник",
       stack,
-      stackLabel,
-      showChipUnit:
-        currentTournament.gameInitialized &&
-        currentTournament.places[id] == null,
+      stackStatus,
       chipCount,
       chipTowers,
       chipPosition: {
@@ -194,7 +195,7 @@ const gameRoster = computed(() => {
         ? isPlayerAllIn(currentTournament, currentHand.value, id)
         : false,
       position: {
-        left: `${50 + Math.cos(radians) * (count >= 9 ? 39 : 43)}%`,
+        left: `clamp(calc(var(--seat-width) / 2 + 6px), ${50 + Math.cos(radians) * (compactTable.value && count >= 9 ? 46 : count >= 9 ? 39 : 43)}%, calc(100% - var(--seat-width) / 2 - 6px))`,
         top: `${50 + Math.sin(radians) * (count >= 9 ? 36 : 41)}%`,
       },
     };
@@ -343,10 +344,33 @@ const tournamentDate = computed(() =>
               :class="{
                 'screen__seat--folded': player.folded,
                 'screen__seat--all-in': player.allIn,
+                'screen__seat--dense': gameRoster.length >= 9,
               }"
-              :style="player.position"
+              :style="[
+                player.position,
+                {
+                  '--seat-growth': `${Math.max(0, 9 - gameRoster.length) * 10}px`,
+                },
+              ]"
             >
-              <strong class="screen__seat-name">{{ player.name }}</strong>
+              <div class="screen__seat-header">
+                <span class="screen__seat-avatar" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" fill="currentColor">
+                    <circle cx="16" cy="11" r="5" />
+                    <path d="M6 27a10 10 0 0 1 20 0z" />
+                  </svg>
+                </span>
+                <div class="screen__seat-identity">
+                  <strong class="screen__seat-name" :title="player.name">{{
+                    player.name
+                  }}</strong>
+                  <AchievementBadge
+                    v-if="achievements.get(player.id)"
+                    class="screen__achievement"
+                    :achievement="achievements.get(player.id)!"
+                  />
+                </div>
+              </div>
               <div
                 v-if="player.roles.length"
                 class="screen__seat-roles"
@@ -360,36 +384,45 @@ const tournamentDate = computed(() =>
                       ? 'screen__seat-role--dealer'
                       : 'screen__seat-role--blind'
                   "
-                  >{{ role }}</span
+                  :title="role"
+                  >{{ role === "Дилер" ? "D" : role }}</span
                 >
               </div>
-              <div class="screen__seat-stackline">
-                <span class="screen__seat-stack"
-                  >{{ player.stackLabel
-                  }}<small
-                    v-if="player.showChipUnit"
-                    class="screen__seat-stack-unit"
-                    >фишек</small
-                  ></span
-                >
+              <div v-if="player.stackStatus" class="screen__seat-status">
+                {{ player.stackStatus }}
               </div>
-              <span
+              <div
                 v-if="tournament.gameInitialized"
-                class="screen__seat-bet"
-                :class="{
-                  'screen__seat-bet--all-in': player.allIn,
-                  'screen__seat-bet--folded': player.folded,
-                }"
+                class="screen__seat-values"
               >
-                <small>{{
-                  player.folded
-                    ? "ФОЛД"
-                    : player.allIn
-                      ? "ОЛЛ-ИН"
-                      : "СТАВКА УЛИЦЫ"
-                }}</small>
-                <b>{{ numberFormat.format(player.bet) }}</b>
-              </span>
+                <div class="screen__seat-value screen__seat-value--stack">
+                  <span class="screen__seat-value-label">Фишки</span>
+                  <b
+                    :style="{
+                      '--number-length': numberFormat.format(player.stack)
+                        .length,
+                    }"
+                    >{{ numberFormat.format(player.stack) }}</b
+                  >
+                </div>
+                <div
+                  class="screen__seat-value screen__seat-value--bet"
+                  :class="{
+                    'screen__seat-value--all-in': player.allIn,
+                    'screen__seat-value--folded': player.folded,
+                  }"
+                >
+                  <span class="screen__seat-value-label">{{
+                    player.folded ? "Фолд" : player.allIn ? "Олл-ин" : "Ставка"
+                  }}</span>
+                  <b
+                    :style="{
+                      '--number-length': numberFormat.format(player.bet).length,
+                    }"
+                    >{{ numberFormat.format(player.bet) }}</b
+                  >
+                </div>
+              </div>
             </article>
           </TransitionGroup>
           <div v-if="!gameRoster.length" class="screen__empty">
@@ -773,17 +806,23 @@ const tournamentDate = computed(() =>
 
 .screen__seat {
   position: absolute;
-  width: clamp(118px, 14vw, 180px);
-  min-height: 112px;
-  padding: 10px 11px 8px;
+  --seat-width: min(
+    240px,
+    calc(clamp(118px, 14vw, 180px) + var(--seat-growth))
+  );
+  width: var(--seat-width);
+  min-height: 0;
+  padding: 9px 10px 8px;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 3px;
+  align-items: stretch;
+  gap: 5px;
   transform: translate(-50%, -50%);
   transition:
     left 620ms cubic-bezier(0.22, 1, 0.36, 1),
-    top 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    top 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 620ms cubic-bezier(0.22, 1, 0.36, 1);
   border: 1px solid rgba(255, 201, 38, 0.68);
   border-radius: 11px;
   background: linear-gradient(
@@ -850,30 +889,75 @@ const tournamentDate = computed(() =>
     0 5px 14px rgba(0, 0, 0, 0.25);
 }
 
+.screen__seat-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  text-align: left;
+}
+
+.screen__seat-avatar {
+  display: grid;
+  flex: 0 0 clamp(26px, 3vw, 38px);
+  width: clamp(26px, 3vw, 38px);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #ffc926;
+  border-radius: 50%;
+  background: #303640;
+  color: #d3d8d6;
+}
+
+.screen__seat-avatar svg {
+  width: 75%;
+  height: 75%;
+}
+
+.screen__seat-identity {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 3px;
+}
+
 .screen__seat-name {
   max-width: 100%;
   overflow: hidden;
   color: #fff;
-  font-size: clamp(17px, 1.45vw, 21px);
+  font-size: clamp(14px, 1.3vw, 20px);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.screen__achievement {
+  font-size: clamp(8px, 0.7vw, 10px);
+  padding: 2px 4px;
+}
+
 .screen__seat-roles {
+  position: absolute;
+  top: -8px;
+  right: -5px;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 3px;
 }
 
 .screen__seat-roles span {
-  padding: 3px 7px;
-  border-radius: 4px;
+  display: grid;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 2px 4px;
+  place-items: center;
+  border-radius: 50%;
   background: #ddee73;
   color: #191c24;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 800;
+  line-height: 1;
 }
 
 .screen__seat-roles .screen__seat-role--dealer {
@@ -883,32 +967,61 @@ const tournamentDate = computed(() =>
   background: var(--lime-500);
 }
 
-.screen__seat-stackline {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.screen__seat-status {
+  color: #ddee73;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.screen__seat-stack {
+.screen__seat-values {
   display: flex;
-  align-items: baseline;
-  gap: 3px;
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-variant-numeric: tabular-nums;
+}
+
+.screen__seat-value {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+}
+
+.screen__seat-value + .screen__seat-value {
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.screen__seat-value-label {
+  color: #c4d0c8;
+  font-size: clamp(8px, 0.7vw, 10px);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.screen__seat-value b {
   max-width: 100%;
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
+  font-size: min(23px, 18cqi, calc(90cqi / max(var(--number-length), 3)));
+  line-height: 1.1;
   white-space: nowrap;
 }
 
-.screen__seat-stack-unit {
+.screen__seat-value--stack {
+  color: #ffc926;
+}
+
+.screen__seat-value--all-in,
+.screen__seat-value--all-in .screen__seat-value-label {
+  color: var(--salmon-500);
+}
+
+.screen__seat-value--folded {
   color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
 }
 
 .screen__chip-pile {
@@ -968,36 +1081,6 @@ const tournamentDate = computed(() =>
     hue-rotate(318deg) brightness(99%) contrast(94%);
 }
 
-.screen__seat-bet {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  width: 100%;
-  justify-content: space-between;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffc926;
-  font-variant-numeric: tabular-nums;
-}
-
-.screen__seat-bet--all-in {
-  color: var(--salmon-500);
-}
-.screen__seat-bet--folded {
-  color: var(--text-muted);
-}
-
-.screen__seat-bet small {
-  color: #acbdb2;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.screen__seat-bet b {
-  font-size: 19px;
-}
-
 .screen__empty {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -1027,8 +1110,13 @@ const tournamentDate = computed(() =>
 .screen__info-panel {
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 1.8vh, 20px);
+  justify-content: space-between;
+  gap: clamp(8px, 1.2vh, 16px);
   padding: clamp(18px, 2vw, 30px);
+}
+
+.screen__info-heading .eyebrow {
+  font-size: clamp(14px, 1.5vh, 18px);
 }
 
 .screen__info-heading {
@@ -1043,7 +1131,7 @@ const tournamentDate = computed(() =>
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.09);
   color: rgba(255, 255, 255, 0.82);
-  font-size: 11px;
+  font-size: clamp(12px, 1.4vh, 15px);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1063,6 +1151,17 @@ const tournamentDate = computed(() =>
   justify-content: space-between;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.screen__level-title span,
+.screen__blinds span,
+.screen__next-level > span,
+.screen__detail-hand > span,
+.screen__detail-pot span,
+.screen__clock-label {
+  color: #d3ded7;
+  font-size: clamp(12px, 1.45vh, 16px);
+  letter-spacing: 0.08em;
 }
 
 .screen__level-title strong {
@@ -1113,10 +1212,7 @@ const tournamentDate = computed(() =>
 }
 
 .screen__clock-label {
-  color: #aebeb4;
-  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.13em;
 }
 
 .screen__timer {
@@ -1146,21 +1242,26 @@ const tournamentDate = computed(() =>
 
 .screen__next-level strong {
   color: #ffc926;
-  font-size: 19px;
+  font-size: clamp(22px, 2.8vh, 30px);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .screen__next-level small {
   grid-column: 1 / -1;
-  color: #9fb0a5;
-  font-size: 12px;
+  color: #c1cec5;
+  font-size: clamp(12px, 1.4vh, 15px);
 }
 
 .screen__game-details {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: clamp(10px, 1.5vh, 16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(18, 24, 34, 0.2);
 }
 
 .screen__detail-hand {
@@ -1171,7 +1272,9 @@ const tournamentDate = computed(() =>
 .screen__detail-hand strong,
 .screen__detail-pot strong {
   color: #fff;
-  font-size: 17px;
+  font-size: clamp(20px, 2.7vh, 28px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .screen__detail-pot {
@@ -1181,16 +1284,14 @@ const tournamentDate = computed(() =>
 }
 
 .screen__detail-pot span {
-  color: #aebeb4;
-  font-size: 12px;
+  font-weight: 700;
 }
 
 .screen__tournament-details {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-top: auto;
-  padding-top: 9px;
+  padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -1200,21 +1301,22 @@ const tournamentDate = computed(() =>
 }
 
 .screen__tournament-details span {
-  color: #aebeb4;
-  font-size: 11px;
+  color: #c1cec5;
+  font-size: clamp(12px, 1.4vh, 15px);
 }
 
 .screen__tournament-details strong {
   color: #ffc926;
-  font-size: 15px;
+  font-size: clamp(18px, 2.2vh, 24px);
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
 .screen__footer {
   padding-top: 9px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: #9fb0a5;
-  font-size: 11px;
+  color: #c1cec5;
+  font-size: clamp(11px, 1.2vh, 13px);
 }
 
 .screen__missing {
@@ -1228,8 +1330,10 @@ const tournamentDate = computed(() =>
   }
 
   .screen__seat {
-    width: clamp(108px, 14vw, 132px);
-    min-height: 82px;
+    --seat-width: min(
+      190px,
+      calc(clamp(108px, 14vw, 132px) + var(--seat-growth))
+    );
     padding-inline: 7px;
   }
 
@@ -1269,24 +1373,54 @@ const tournamentDate = computed(() =>
   }
 
   .screen__seat {
-    width: clamp(72px, 21vw, 92px);
-    min-height: 55px;
+    --seat-width: min(
+      140px,
+      calc(clamp(72px, 21vw, 92px) + var(--seat-growth))
+    );
     padding: 5px 4px;
+  }
+
+  .screen__seat--dense {
+    --seat-width: clamp(65px, 18vw, 82px);
+    gap: 2px;
+    padding-block: 3px;
+  }
+
+  .screen__seat--dense .screen__seat-avatar {
+    flex-basis: 18px;
+    width: 18px;
+  }
+
+  .screen__seat--dense .screen__seat-values {
+    padding-top: 3px;
   }
 
   .screen__seat-name {
     font-size: 13px;
   }
 
-  .screen__seat-stack {
-    font-size: 12px;
+  .screen__achievement {
+    font-size: 8px;
+    line-height: 1;
   }
 
-  .screen__seat-stackline {
-    gap: 2px;
+  .screen__seat-header {
+    gap: 4px;
   }
-  .screen__seat-stack-unit {
-    display: none;
+
+  .screen__seat-avatar {
+    flex-basis: 22px;
+    width: 22px;
+  }
+
+  .screen__seat-roles span {
+    min-width: 16px;
+    min-height: 16px;
+    font-size: 8px;
+  }
+
+  .screen__seat-value-label {
+    font-size: 7px;
   }
   .screen__chip-pile {
     gap: 2px;
@@ -1296,14 +1430,6 @@ const tournamentDate = computed(() =>
     width: 22px;
     height: 22px;
     margin-top: -15px;
-  }
-
-  .screen__seat-bet small {
-    font-size: 8px;
-  }
-
-  .screen__seat-bet b {
-    font-size: 12px;
   }
 
   .screen__table-legend {
@@ -1353,7 +1479,7 @@ const tournamentDate = computed(() =>
   }
 
   .screen__next-level strong {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .screen__next-level small {
@@ -1372,7 +1498,7 @@ const tournamentDate = computed(() =>
   .screen__blinds span,
   .screen__clock-label,
   .screen__next-level > span {
-    font-size: 7px;
+    font-size: 9px;
   }
 
   .screen__blinds i {
@@ -1381,8 +1507,21 @@ const tournamentDate = computed(() =>
 
   .screen__game-details {
     grid-column: 1 / -1;
-    padding-top: 5px;
+    padding: 5px 0 0;
+    border: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0;
+    background: none;
+  }
+
+  .screen__detail-hand > span,
+  .screen__detail-pot span {
+    font-size: 9px;
+  }
+
+  .screen__detail-hand strong,
+  .screen__detail-pot strong {
+    font-size: 14px;
   }
 
   .screen__tournament-details {
@@ -1397,11 +1536,6 @@ const tournamentDate = computed(() =>
 }
 
 @media (max-width: 380px) {
-  .screen__seat {
-    width: 72px;
-    min-height: 50px;
-  }
-
   .screen__seat-roles span {
     padding-inline: 3px;
     font-size: 7px;

@@ -68,6 +68,38 @@ test("tournament regressions and a full eight-player game", async (testContext) 
       return t;
     }
 
+    await testContext.test("deletes only the selected tournament and preserves players", () => {
+      const originalTournaments = JSON.stringify(s.state.tournaments);
+      const originalPlayers = JSON.stringify(s.state.players);
+      const tournament = makeGame(2);
+      tournament.status = "finished";
+      tournament.places[ids[0]] = 1;
+
+      assert.equal(s.deleteTournament(tournament.id), true);
+      assert.equal(s.findTournament(tournament.id), undefined);
+      assert.equal(JSON.stringify(s.state.tournaments), originalTournaments);
+      assert.equal(JSON.stringify(s.state.players), originalPlayers);
+      assert.equal(s.deleteTournament(tournament.id), false);
+    });
+
+    await testContext.test("reorders seats without changing players or dealer and locks them after start", () => {
+      const t = makeGame(4);
+      const originalSeats = [...t.participantIds];
+      const dealer = t.initialDealerId;
+      s.moveParticipantTo(t, originalSeats[0], 3);
+      assert.deepEqual(t.participantIds, [...originalSeats.slice(1), originalSeats[0]]);
+      assert.equal(t.initialDealerId, dealer);
+      s.moveParticipantTo(t, originalSeats[0], 0);
+      assert.deepEqual(t.participantIds, originalSeats);
+      s.moveParticipantTo(t, "unknown", 1);
+      s.moveParticipantTo(t, originalSeats[0], 4);
+      s.moveParticipantTo(t, originalSeats[0], 1.5);
+      assert.deepEqual(t.participantIds, originalSeats);
+      t.gameInitialized = true;
+      s.moveParticipantTo(t, originalSeats[0], 2);
+      assert.deepEqual(t.participantIds, originalSeats);
+    });
+
     await testContext.test(
       "validates all settings before any start mutation, and safely formats old invalid dates",
       () => {

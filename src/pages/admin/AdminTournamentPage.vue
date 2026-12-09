@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 
 import { useRoute } from "vue-router";
 
-import KitIcon from "@/components/KitIcon.vue";
 import TournamentClock from "@/components/TournamentClock.vue";
 import TournamentHandPanel from "@/components/TournamentHandPanel.vue";
 import { rolesForHand } from "@/domain/game";
@@ -138,6 +137,86 @@ const participantPosition = (playerId: string): string => {
   return position < 0 ? "" : `${position + 1}. `;
 };
 
+const participantList = ref<HTMLElement | null>(null);
+const draggedParticipantId = ref<string | null>(null);
+const dropIndex = ref<number | null>(null);
+const seatAnnouncement = ref("");
+
+let dragPointerId: number | null = null;
+
+const beginParticipantDrag = (event: PointerEvent, playerId: string) => {
+  if (!event.isPrimary || event.button !== 0 || dragPointerId !== null) return;
+  if (!tournament.value?.participantIds.includes(playerId)) return;
+  dragPointerId = event.pointerId;
+  draggedParticipantId.value = playerId;
+  dropIndex.value = null;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+};
+
+const updateParticipantDrag = (event: PointerEvent) => {
+  if (event.pointerId !== dragPointerId || !participantList.value) return;
+  const listRect = participantList.value.getBoundingClientRect();
+  if (
+    event.clientX < listRect.left ||
+    event.clientX > listRect.right ||
+    event.clientY < listRect.top ||
+    event.clientY > listRect.bottom
+  ) {
+    dropIndex.value = null;
+    return;
+  }
+  const rows = Array.from(
+    participantList.value.querySelectorAll<HTMLElement>("[data-seat-id]"),
+  ).filter((row) => row.dataset.seatId !== draggedParticipantId.value);
+  dropIndex.value = rows.filter((row) => {
+    const rect = row.getBoundingClientRect();
+    return event.clientY > rect.top + rect.height / 2;
+  }).length;
+};
+
+const cancelParticipantDrag = () => {
+  dragPointerId = null;
+  draggedParticipantId.value = null;
+  dropIndex.value = null;
+};
+
+const finishParticipantDrag = (event: PointerEvent) => {
+  if (event.pointerId !== dragPointerId) return;
+  const game = tournament.value;
+  if (game && draggedParticipantId.value && dropIndex.value !== null)
+    pokerStore.moveParticipantTo(
+      game,
+      draggedParticipantId.value,
+      dropIndex.value,
+    );
+  cancelParticipantDrag();
+};
+
+const moveParticipantWithKeyboard = (
+  playerId: string,
+  playerName: string,
+  direction: -1 | 1,
+) => {
+  const game = tournament.value;
+  if (!game) return;
+  const previous = game.participantIds.indexOf(playerId);
+  pokerStore.moveParticipant(game, playerId, direction);
+  const current = game.participantIds.indexOf(playerId);
+  if (current !== previous)
+    seatAnnouncement.value = `${playerName}: место ${current + 1} из ${game.participantIds.length}`;
+};
+
+const dropIndicator = (playerId: string): string => {
+  if (!draggedParticipantId.value || dropIndex.value === null) return "";
+  const others = (tournament.value?.participantIds ?? []).filter(
+    (id) => id !== draggedParticipantId.value,
+  );
+  if (others[dropIndex.value] === playerId) return "before";
+  if (dropIndex.value === others.length && others.at(-1) === playerId)
+    return "after";
+  return "";
+};
+
 const statusLabel = (status: string) => {
   return status === "live"
     ? "Идёт сейчас"
@@ -145,6 +224,8 @@ const statusLabel = (status: string) => {
       ? "Завершён"
       : "Предстоит";
 };
+
+onBeforeUnmount(cancelParticipantDrag);
 </script>
 
 <template>
@@ -256,33 +337,73 @@ const statusLabel = (status: string) => {
         {{
           tournament.gameInitialized
             ? "Состав и порядок мест зафиксированы; показаны роли последней раздачи."
-            : "Выберите участников, расставьте их по часовой стрелке и укажите роль для первой раздачи рядом с именем. Остальные роли определятся автоматически."
+            : "Выберите участников, расставьте их по часовой стрелке, перетаскивая за значок, и укажите роль для первой раздачи. Для перемещения с клавиатуры выберите значок и используйте стрелки вверх и вниз."
         }}
       </p>
+      <p class="sr-only" aria-live="polite">{{ seatAnnouncement }}</p>
       <div
         v-if="!tournament.gameInitialized && tournament.status === 'upcoming'"
+        ref="participantList"
         class="participant-list"
       >
         <div
           v-for="player in participantRows"
           :key="player.id"
           class="tournament-participant-row"
+          :data-seat-id="
+            tournament.participantIds.includes(player.id)
+              ? player.id
+              : undefined
+          "
+          :class="{
+            'tournament-participant-row--dragging':
+              draggedParticipantId === player.id,
+            'tournament-participant-row--drop-before':
+              dropIndicator(player.id) === 'before',
+            'tournament-participant-row--drop-after':
+              dropIndicator(player.id) === 'after',
+          }"
         >
-          <label class="tournament-participant-check">
-            <input
-              class="participant-select"
-              type="checkbox"
-              :checked="tournament.participantIds.includes(player.id)"
-              :disabled="
-                !tournament.participantIds.includes(player.id) &&
-                selectedCount >= 10
+          <div class="tournament-participant-identity">
+            <button
+              v-if="tournament.participantIds.includes(player.id)"
+              class="participant-drag-handle"
+              type="button"
+              :aria-label="`Переместить ${player.name}: перетащите или используйте стрелки вверх и вниз`"
+              title="Перетащите или используйте стрелки вверх и вниз"
+              @pointerdown.stop.prevent="
+                beginParticipantDrag($event, player.id)
               "
-              @change="pokerStore.toggleParticipant(tournament, player.id)"
-            />
-            <span class="tournament-participant-name"
-              >{{ participantPosition(player.id) }}{{ player.name }}</span
+              @pointermove="updateParticipantDrag"
+              @pointerup="finishParticipantDrag"
+              @pointercancel="cancelParticipantDrag"
+              @lostpointercapture="cancelParticipantDrag"
+              @click.stop.prevent
+              @keydown.up.prevent="
+                moveParticipantWithKeyboard(player.id, player.name, -1)
+              "
+              @keydown.down.prevent="
+                moveParticipantWithKeyboard(player.id, player.name, 1)
+              "
             >
-          </label>
+              ⠿
+            </button>
+            <label class="tournament-participant-check">
+              <input
+                class="participant-select"
+                type="checkbox"
+                :checked="tournament.participantIds.includes(player.id)"
+                :disabled="
+                  !tournament.participantIds.includes(player.id) &&
+                  selectedCount >= 10
+                "
+                @change="pokerStore.toggleParticipant(tournament, player.id)"
+              />
+              <span class="tournament-participant-name"
+                >{{ participantPosition(player.id) }}{{ player.name }}</span
+              >
+            </label>
+          </div>
           <div class="participant-tools">
             <select
               class="role-select"
@@ -307,32 +428,6 @@ const statusLabel = (status: string) => {
                 Дилер и малый блайнд
               </option>
             </select>
-            <span
-              v-if="tournament.participantIds.includes(player.id)"
-              class="participant-move-controls"
-            >
-              <button
-                class="text-button"
-                type="button"
-                :disabled="tournament.participantIds.indexOf(player.id) === 0"
-                :aria-label="`Переместить ${player.name} выше`"
-                @click="pokerStore.moveParticipant(tournament, player.id, -1)"
-              >
-                ↑
-              </button>
-              <button
-                class="text-button"
-                type="button"
-                :disabled="
-                  tournament.participantIds.indexOf(player.id) ===
-                  selectedCount - 1
-                "
-                :aria-label="`Переместить ${player.name} ниже`"
-                @click="pokerStore.moveParticipant(tournament, player.id, 1)"
-              >
-                ↓
-              </button>
-            </span>
           </div>
         </div>
       </div>
@@ -483,7 +578,7 @@ const statusLabel = (status: string) => {
           <button class="button button--outline" @click="addLevel(false)">
             Уровень</button
           ><button class="button button--outline" @click="addLevel(true)">
-            <KitIcon name="add" />Перерыв
+            Перерыв
           </button>
         </div>
         <p class="fine-print">

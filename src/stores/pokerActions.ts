@@ -1,4 +1,4 @@
-import { createDemoState, seasonLevels } from "@/domain/demoData";
+import { seasonLevels } from "@/domain/demoData";
 import {
   canPlayerCheck,
   classifyHandActions,
@@ -64,6 +64,15 @@ export const createPokerActions = (state: DemoState) => {
     return tournament;
   };
 
+  const deleteTournament = (id: string): boolean => {
+    const index = state.tournaments.findIndex(
+      (tournament) => tournament.id === id,
+    );
+    if (index < 0) return false;
+    state.tournaments.splice(index, 1);
+    return true;
+  };
+
   const toggleParticipant = (
     tournament: Tournament,
     playerId: string,
@@ -113,6 +122,25 @@ export const createPokerActions = (state: DemoState) => {
     const otherId = tournament.participantIds[next]!;
     tournament.participantIds[next] = playerId;
     tournament.participantIds[index] = otherId;
+  };
+
+  const moveParticipantTo = (
+    tournament: Tournament,
+    playerId: string,
+    targetIndex: number,
+  ): void => {
+    if (tournament.status !== "upcoming" || tournament.gameInitialized) return;
+    const index = tournament.participantIds.indexOf(playerId);
+    if (
+      index < 0 ||
+      !Number.isInteger(targetIndex) ||
+      targetIndex < 0 ||
+      targetIndex >= tournament.participantIds.length ||
+      targetIndex === index
+    )
+      return;
+    tournament.participantIds.splice(index, 1);
+    tournament.participantIds.splice(targetIndex, 0, playerId);
   };
 
   const setInitialRole = (
@@ -193,12 +221,6 @@ export const createPokerActions = (state: DemoState) => {
   const getCurrentHand = (tournament: Tournament) => {
     const hand = tournament.hands.at(-1);
     return hand && !hand.settled ? hand : undefined;
-  };
-
-  const resetDemo = (): void => {
-    const fresh = createDemoState();
-    state.players.splice(0, state.players.length, ...fresh.players);
-    state.tournaments.splice(0, state.tournaments.length, ...fresh.tournaments);
   };
 
   const remainingMilliseconds = (
@@ -815,15 +837,16 @@ export const createPokerActions = (state: DemoState) => {
   return {
     findTournament,
     createTournament,
+    deleteTournament,
     toggleParticipant,
     removeParticipantFromTournament,
     moveParticipant,
+    moveParticipantTo,
     setInitialRole,
     addPlayer,
     playerHasHistory,
     removePlayerFromSeason,
     getCurrentHand,
-    resetDemo,
     remainingMilliseconds,
     currentSeconds,
     startTimer,

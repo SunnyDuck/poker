@@ -1297,12 +1297,57 @@ tr:last-child td {
   color: var(--muted);
 }
 .tournament-participant-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
   gap: 10px;
   align-items: center;
   padding: 9px 2px;
   border-bottom: 1px solid #edf0ec;
+}
+.tournament-participant-row--dragging {
+  opacity: 0.45;
+}
+.tournament-participant-row--drop-before::before,
+.tournament-participant-row--drop-after::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--green);
+  content: "";
+}
+.tournament-participant-row--drop-before::before {
+  top: -2px;
+}
+.tournament-participant-row--drop-after::after {
+  bottom: -2px;
+}
+.participant-drag-handle {
+  flex: 0 0 auto;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.participant-drag-handle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.tournament-participant-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.participant-drag-handle:active {
+  cursor: grabbing;
 }
 .tournament-participant-check {
   display: flex;
@@ -1326,20 +1371,6 @@ tr:last-child td {
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
-}
-.participant-move-controls {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 3px;
-}
-.participant-move-controls .text-button {
-  padding: 6px 4px;
-  line-height: 1;
-}
-.participant-move-controls .text-button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 .role-select {
   width: min(190px, 100%);

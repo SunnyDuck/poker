@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import AchievementBadge from "@/components/AchievementBadge.vue";
 import KitIcon from "@/components/KitIcon.vue";
+import { calculateAchievements } from "@/domain/achievements";
 import { handPot, tournamentPrizePool } from "@/domain/game";
 import { calculateStandings } from "@/domain/rating";
 import { formatTournamentDate } from "@/domain/time";
@@ -21,6 +23,7 @@ const upcoming = computed(
       .sort((a, b) => a.date.localeCompare(b.date))[0],
 );
 const standings = computed(() => calculateStandings(pokerStore.state));
+const achievements = computed(() => calculateAchievements(pokerStore.state));
 const standingsPoints = computed(
   () =>
     new Map(standings.value.map(({ player, points }) => [player.id, points])),
@@ -242,7 +245,14 @@ const statusLabel = (status: string) => {
           </thead>
           <tbody>
             <tr v-for="standing in standings" :key="standing.player.id">
-              <td>{{ standing.player.name }}</td>
+              <td>
+                <div class="player-identity">
+                  <span>{{ standing.player.name }}</span><AchievementBadge
+                    v-if="achievements.get(standing.player.id)"
+                    :achievement="achievements.get(standing.player.id)!"
+                  />
+                </div>
+              </td>
               <td class="score">{{ standing.points }}</td>
               <td>{{ standing.events }}</td>
               <td>{{ standing.wins }}</td>
@@ -306,7 +316,14 @@ const statusLabel = (status: string) => {
           </thead>
           <tbody>
             <tr v-for="stats in playerStatistics" :key="stats.player.id">
-              <td>{{ stats.player.name }}</td>
+              <td>
+                <div class="player-identity">
+                  <span>{{ stats.player.name }}</span><AchievementBadge
+                    v-if="achievements.get(stats.player.id)"
+                    :achievement="achievements.get(stats.player.id)!"
+                  />
+                </div>
+              </td>
               <td class="score">{{ stats.points }}</td>
               <td>{{ stats.tournaments }}</td>
               <td>{{ stats.wins }}</td>
@@ -418,6 +435,13 @@ const statusLabel = (status: string) => {
     700 22px/1.15 "Playfair Display",
     Georgia,
     serif;
+}
+
+.player-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .player-stat-table {
