@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
-    "test": "node --experimental-strip-types --test tests/game.test.ts && node --experimental-strip-types --test tests/admin-keyboard-navigation.test.mjs tests/sheets-roundtrip.test.cjs tests/tournament-simulation.test.mjs tests/tournament-regressions.test.mjs",
+    "test": "node --experimental-strip-types --test tests/game.test.ts tests/chip-stacks.test.ts && node --experimental-strip-types --test tests/admin-keyboard-navigation.test.mjs tests/sheets-roundtrip.test.cjs tests/tournament-simulation.test.mjs tests/tournament-regressions.test.mjs",
     "lint": "eslint src --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,vue,css}\""
   },

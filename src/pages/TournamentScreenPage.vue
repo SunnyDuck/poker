@@ -3,8 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 
 import { useRoute } from "vue-router";
 
-import pokerChip from "@/assets/poker/chips.svg";
 import AchievementBadge from "@/components/AchievementBadge.vue";
+import ChipStacks from "@/components/ChipStacks.vue";
 import KitIcon from "@/components/KitIcon.vue";
 import { calculateAchievements } from "@/domain/achievements";
 import {
@@ -115,15 +115,6 @@ const gameRoster = computed(() => {
         currentTournament.places[id] === 1),
   );
   const count = activeIds.length;
-  const maximumStack = Math.max(
-    1,
-    ...activeIds.map((id) => {
-      const player = currentHand.value?.players[id];
-      return player && currentHand.value
-        ? projectedStack(currentTournament, currentHand.value, id)
-        : (currentTournament.stacks[id] ?? 0);
-    }),
-  );
   return activeIds.map((id, index) => {
     const player = currentHand.value?.players[id];
     const angle = (360 / Math.max(count, 1)) * index - 90;
@@ -136,18 +127,29 @@ const gameRoster = computed(() => {
     const stack = currentHand.value
       ? projectedStack(currentTournament, currentHand.value, id)
       : (currentTournament.stacks[id] ?? 0);
-    const chipCount =
-      stack > 0
-        ? Math.max(
-            3,
-            Math.min(12, Math.round(Math.sqrt(stack / maximumStack) * 12)),
-          )
-        : 0;
-    const chipTowers = [0, 0, 0];
-    for (let chip = 0; chip < chipCount; chip += 1) {
-      const tower = chip % chipTowers.length;
-      chipTowers[tower] = (chipTowers[tower] ?? 0) + 1;
-    }
+    const lastAction =
+      currentHand.value && player
+        ? [...(player.actions[currentHand.value.street] ?? [])]
+            .reverse()
+            .find((action) => action != null)
+        : null;
+    const actionLabels = {
+      check: "Чек",
+      call: "Колл",
+      bet: "Бет",
+      raise: "Рейз",
+      "all-in": "Олл-ин",
+      "small-blind": "МБ",
+      "big-blind": "ББ",
+    } as const;
+    const actionLabel = player?.folded
+      ? "Фолд"
+      : currentHand.value &&
+          isPlayerAllIn(currentTournament, currentHand.value, id)
+        ? "Олл-ин"
+        : lastAction
+          ? actionLabels[lastAction]
+          : "Ставка";
     const stackStatus =
       currentTournament.places[id] === 1
         ? "Победитель"
@@ -178,8 +180,7 @@ const gameRoster = computed(() => {
         "Участник",
       stack,
       stackStatus,
-      chipCount,
-      chipTowers,
+      actionLabel,
       chipPosition: {
         left: `${50 + Math.cos(radians) * chipXRadius}%`,
         top: `${50 + Math.sin(radians) * chipYRadius}%`,
@@ -297,7 +298,12 @@ const tournamentDate = computed(() =>
                 </text>
               </g>
             </svg>
-            <span class="screen__felt-mark">♠</span>
+            <div v-if="handPotValue > 0" class="screen__pot-chips">
+              <div :key="handPotValue" class="screen__pot-chip-pile">
+                <ChipStacks :amount="handPotValue" label="Банк" />
+              </div>
+            </div>
+            <span v-else class="screen__felt-mark">♠</span>
             <span class="screen__felt-caption">{{
               currentHand ? handStreetLabel : "МЕСТА ЗА СТОЛОМ"
             }}</span>
@@ -311,24 +317,11 @@ const tournamentDate = computed(() =>
                 :key="`chips-${player.id}`"
                 class="screen__chip-pile"
                 :style="player.chipPosition"
-                role="img"
-                :aria-label="`Стопка ${player.name}: примерно ${player.chipCount} условных фишек, стек ${numberFormat.format(player.stack)}`"
-                :title="`Стек ${numberFormat.format(player.stack)} · высота стопки условная`"
               >
-                <span
-                  v-for="(tower, towerIndex) in player.chipTowers"
-                  :key="towerIndex"
-                  class="screen__chip-tower"
-                  :class="`screen__chip-tower--${towerIndex + 1}`"
-                >
-                  <img
-                    v-for="chip in tower"
-                    :key="chip"
-                    class="screen__chip-image"
-                    :src="pokerChip"
-                    alt=""
-                  />
-                </span>
+                <ChipStacks
+                  :amount="player.stack"
+                  :label="`Стек ${player.name}`"
+                />
               </span>
             </TransitionGroup>
           </div>
@@ -370,23 +363,23 @@ const tournamentDate = computed(() =>
                     :achievement="achievements.get(player.id)!"
                   />
                 </div>
-              </div>
-              <div
-                v-if="player.roles.length"
-                class="screen__seat-roles"
-                :aria-label="player.roles.join(', ')"
-              >
-                <span
-                  v-for="role in player.roles"
-                  :key="role"
-                  :class="
-                    role === 'Дилер'
-                      ? 'screen__seat-role--dealer'
-                      : 'screen__seat-role--blind'
-                  "
-                  :title="role"
-                  >{{ role === "Дилер" ? "D" : role }}</span
+                <div
+                  v-if="player.roles.length"
+                  class="screen__seat-roles"
+                  :aria-label="player.roles.join(', ')"
                 >
+                  <span
+                    v-for="role in player.roles"
+                    :key="role"
+                    :class="
+                      role === 'Дилер'
+                        ? 'screen__seat-role--dealer'
+                        : 'screen__seat-role--blind'
+                    "
+                    :title="role"
+                    >{{ role === "Дилер" ? "D" : role }}</span
+                  >
+                </div>
               </div>
               <div v-if="player.stackStatus" class="screen__seat-status">
                 {{ player.stackStatus }}
@@ -412,9 +405,11 @@ const tournamentDate = computed(() =>
                     'screen__seat-value--folded': player.folded,
                   }"
                 >
-                  <span class="screen__seat-value-label">{{
-                    player.folded ? "Фолд" : player.allIn ? "Олл-ин" : "Ставка"
-                  }}</span>
+                  <span
+                    class="screen__seat-value-label"
+                    title="Последнее действие; число — общая ставка на текущей улице"
+                    >{{ player.actionLabel }}</span
+                  >
                   <b
                     :style="{
                       '--number-length': numberFormat.format(player.bet).length,
@@ -435,7 +430,7 @@ const tournamentDate = computed(() =>
           <span><b>МБ</b> — малый блайнд</span>
           <span><b>ББ</b> — большой блайнд</span>
           <span class="screen__legend-bet"
-            >Ставка — сумма на текущей улице</span
+            >Действие · сумма на текущей улице</span
           >
         </div>
       </section>
@@ -458,19 +453,6 @@ const tournamentDate = computed(() =>
           <strong v-if="!currentLevel?.break">{{
             tournament.currentLevel + 1
           }}</strong>
-        </div>
-        <div v-if="!currentLevel?.break" class="screen__blinds">
-          <div>
-            <span>МАЛЫЙ БЛАЙНД</span
-            ><strong>{{
-              numberFormat.format(currentLevel?.small ?? 0)
-            }}</strong>
-          </div>
-          <i aria-hidden="true"></i>
-          <div>
-            <span>БОЛЬШОЙ БЛАЙНД</span
-            ><strong>{{ numberFormat.format(currentLevel?.big ?? 0) }}</strong>
-          </div>
         </div>
 
         <div
@@ -496,6 +478,19 @@ const tournamentDate = computed(() =>
                 : "Последний уровень · завершение вручную"
             }}
           </p>
+        </div>
+        <div v-if="!currentLevel?.break" class="screen__blinds">
+          <div>
+            <span>МАЛЫЙ БЛАЙНД</span
+            ><strong>{{
+              numberFormat.format(currentLevel?.small ?? 0)
+            }}</strong>
+          </div>
+          <i aria-hidden="true"></i>
+          <div>
+            <span>БОЛЬШОЙ БЛАЙНД</span
+            ><strong>{{ numberFormat.format(currentLevel?.big ?? 0) }}</strong>
+          </div>
         </div>
 
         <div class="screen__next-level">
@@ -793,6 +788,34 @@ const tournamentDate = computed(() =>
   line-height: 0.9;
 }
 
+.screen__pot-chips {
+  position: relative;
+  z-index: 1;
+  top: -18px;
+  display: grid;
+  min-height: clamp(40px, 5vw, 66px);
+  place-items: end center;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.42));
+}
+
+.screen__pot-chip-pile {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  animation: pot-chips-arrive 360ms ease-out;
+}
+
+@keyframes pot-chips-arrive {
+  from {
+    opacity: 0.4;
+    transform: translateY(-10px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .screen__felt-caption {
   position: relative;
   z-index: 1;
@@ -894,6 +917,7 @@ const tournamentDate = computed(() =>
   align-items: center;
   gap: 7px;
   min-width: 0;
+  flex-wrap: wrap;
   text-align: left;
 }
 
@@ -916,6 +940,7 @@ const tournamentDate = computed(() =>
 
 .screen__seat-identity {
   display: grid;
+  flex: 1 1 35px;
   min-width: 0;
   justify-items: start;
   gap: 3px;
@@ -939,11 +964,13 @@ const tournamentDate = computed(() =>
 
 .screen__seat-roles {
   position: absolute;
-  top: -8px;
-  right: -5px;
+  top: 5px;
+  right: 5px;
   display: flex;
+  flex: 0 0 auto;
   justify-content: flex-end;
   gap: 3px;
+  margin-left: auto;
 }
 
 .screen__seat-roles span {
@@ -1044,41 +1071,10 @@ const tournamentDate = computed(() =>
   }
 
   .seat-exit-leave-active,
-  .chip-exit-leave-active {
+  .chip-exit-leave-active,
+  .screen__pot-chip-pile {
     animation-duration: 0.01ms;
   }
-}
-
-.screen__chip-tower {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-}
-
-.screen__chip-image {
-  display: block;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  margin-top: -19px;
-  object-fit: contain;
-  transform: perspective(90px) rotateX(62deg);
-  transform-origin: center center;
-  filter: brightness(0) saturate(100%) invert(71%) sepia(53%) saturate(590%)
-    hue-rotate(65deg) brightness(95%) contrast(90%);
-}
-
-.screen__chip-tower--1 .screen__chip-image {
-  filter: brightness(0) saturate(100%) invert(71%) sepia(53%) saturate(590%)
-    hue-rotate(65deg) brightness(95%) contrast(90%);
-}
-.screen__chip-tower--2 .screen__chip-image {
-  filter: brightness(0) saturate(100%) invert(81%) sepia(79%) saturate(850%)
-    hue-rotate(351deg) brightness(104%) contrast(101%);
-}
-.screen__chip-tower--3 .screen__chip-image {
-  filter: brightness(0) saturate(100%) invert(66%) sepia(48%) saturate(1700%)
-    hue-rotate(318deg) brightness(99%) contrast(94%);
 }
 
 .screen__empty {
@@ -1148,9 +1144,8 @@ const tournamentDate = computed(() =>
 .screen__level-title {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  justify-content: center;
+  gap: 12px;
 }
 
 .screen__level-title span,
@@ -1177,6 +1172,10 @@ const tournamentDate = computed(() =>
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
+  padding: clamp(8px, 1.4vh, 15px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(18, 24, 34, 0.2);
   text-align: center;
 }
 
@@ -1201,13 +1200,8 @@ const tournamentDate = computed(() =>
 
 .screen__clock-card {
   padding: clamp(10px, 1.6vh, 16px);
-  border: 1px solid rgba(221, 238, 115, 0.32);
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: linear-gradient(
-    145deg,
-    rgba(221, 238, 115, 0.1),
-    rgba(37, 42, 55, 0.78)
-  );
   text-align: center;
 }
 
@@ -1218,7 +1212,7 @@ const tournamentDate = computed(() =>
 .screen__timer {
   margin-top: 2px;
   color: #ddee73;
-  font-size: clamp(60px, 7.8vw, 104px);
+  font-size: clamp(60px, 8.5vw, 140px);
   font-weight: 500;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -1236,8 +1230,10 @@ const tournamentDate = computed(() =>
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 4px 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: clamp(9px, 1.2vh, 14px);
+  border: 1px solid rgba(221, 238, 115, 0.32);
+  border-radius: 12px;
+  background: rgba(221, 238, 115, 0.08);
 }
 
 .screen__next-level strong {
@@ -1426,11 +1422,6 @@ const tournamentDate = computed(() =>
     gap: 2px;
     transform: translate(-50%, -50%) scale(0.52);
   }
-  .screen__chip-image {
-    width: 22px;
-    height: 22px;
-    margin-top: -15px;
-  }
 
   .screen__table-legend {
     gap: 3px 8px;
@@ -1458,12 +1449,15 @@ const tournamentDate = computed(() =>
   }
 
   .screen__level-title {
-    border: 0;
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: space-between;
     padding: 0;
   }
 
   .screen__clock-card {
-    grid-row: span 2;
+    grid-column: 2;
+    grid-row: 2 / span 2;
     align-self: center;
     padding: 8px;
   }
@@ -1476,6 +1470,7 @@ const tournamentDate = computed(() =>
     grid-template-columns: 1fr;
     padding: 0;
     border: 0;
+    background: none;
   }
 
   .screen__next-level strong {
@@ -1489,6 +1484,9 @@ const tournamentDate = computed(() =>
   .screen__blinds {
     grid-column: 1;
     grid-row: 3;
+    padding: 0;
+    border: 0;
+    background: none;
   }
 
   .screen__blinds strong {
