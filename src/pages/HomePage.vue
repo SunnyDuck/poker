@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 import AchievementBadge from "@/components/AchievementBadge.vue";
 import KitIcon from "@/components/KitIcon.vue";
+import PlayerAvatar from "@/components/PlayerAvatar.vue";
 import { calculateAchievements } from "@/domain/achievements";
 import { handPot, tournamentPrizePool } from "@/domain/game";
 import { calculateStandings } from "@/domain/rating";
@@ -247,6 +248,7 @@ const statusLabel = (status: string) => {
             <tr v-for="standing in standings" :key="standing.player.id">
               <td>
                 <div class="player-identity">
+                  <PlayerAvatar :player-id="standing.player.id" />
                   <span>{{ standing.player.name }}</span><AchievementBadge
                     v-if="achievements.get(standing.player.id)"
                     :achievement="achievements.get(standing.player.id)!"
@@ -318,6 +320,7 @@ const statusLabel = (status: string) => {
             <tr v-for="stats in playerStatistics" :key="stats.player.id">
               <td>
                 <div class="player-identity">
+                  <PlayerAvatar :player-id="stats.player.id" />
                   <span>{{ stats.player.name }}</span><AchievementBadge
                     v-if="achievements.get(stats.player.id)"
                     :achievement="achievements.get(stats.player.id)!"

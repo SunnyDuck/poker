@@ -6,6 +6,7 @@ import { useRoute } from "vue-router";
 import AchievementBadge from "@/components/AchievementBadge.vue";
 import ChipStacks from "@/components/ChipStacks.vue";
 import KitIcon from "@/components/KitIcon.vue";
+import PlayerAvatar from "@/components/PlayerAvatar.vue";
 import { calculateAchievements } from "@/domain/achievements";
 import {
   handPot,
@@ -347,12 +348,10 @@ const tournamentDate = computed(() =>
               ]"
             >
               <div class="screen__seat-header">
-                <span class="screen__seat-avatar" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" fill="currentColor">
-                    <circle cx="16" cy="11" r="5" />
-                    <path d="M6 27a10 10 0 0 1 20 0z" />
-                  </svg>
-                </span>
+                <PlayerAvatar
+                  class="screen__seat-avatar"
+                  :player-id="player.id"
+                />
                 <div class="screen__seat-identity">
                   <strong class="screen__seat-name" :title="player.name">{{
                     player.name
@@ -922,20 +921,8 @@ const tournamentDate = computed(() =>
 }
 
 .screen__seat-avatar {
-  display: grid;
-  flex: 0 0 clamp(26px, 3vw, 38px);
-  width: clamp(26px, 3vw, 38px);
-  aspect-ratio: 1;
-  place-items: center;
-  border: 1px solid #ffc926;
-  border-radius: 50%;
-  background: #303640;
-  color: #d3d8d6;
-}
-
-.screen__seat-avatar svg {
-  width: 75%;
-  height: 75%;
+  flex: 0 0 clamp(32px, 3.6vw, 48px);
+  width: clamp(32px, 3.6vw, 48px);
 }
 
 .screen__seat-identity {
@@ -1383,8 +1370,8 @@ const tournamentDate = computed(() =>
   }
 
   .screen__seat--dense .screen__seat-avatar {
-    flex-basis: 18px;
-    width: 18px;
+    flex-basis: 21px;
+    width: 21px;
   }
 
   .screen__seat--dense .screen__seat-values {
@@ -1405,8 +1392,8 @@ const tournamentDate = computed(() =>
   }
 
   .screen__seat-avatar {
-    flex-basis: 22px;
-    width: 22px;
+    flex-basis: 26px;
+    width: 26px;
   }
 
   .screen__seat-roles span {
