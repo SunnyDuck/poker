@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from "vue-router";
 
 import AdminLayout from "@/layouts/AdminLayout.vue";
 import PublicLayout from "@/layouts/PublicLayout.vue";
+import AdminCameraPage from "@/pages/admin/AdminCameraPage.vue";
 import AdminPage from "@/pages/admin/AdminPage.vue";
 import AdminParticipantsPage from "@/pages/admin/AdminParticipantsPage.vue";
 import AdminTournamentPage from "@/pages/admin/AdminTournamentPage.vue";
@@ -22,6 +23,7 @@ export const router = createRouter({
       children: [
         { path: "", component: AdminPage },
         { path: "participants", component: AdminParticipantsPage },
+        { path: "camera", component: AdminCameraPage },
         { path: "tournaments/:id", component: AdminTournamentPage },
       ],
     },

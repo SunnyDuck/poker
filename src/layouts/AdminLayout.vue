@@ -28,6 +28,12 @@
       <RouterLink
         class="admin__sidebar-link"
         exact-active-class="admin__sidebar-link--active"
+        to="/admin/camera"
+        ><KitIcon name="camera" />Тест камеры</RouterLink
+      >
+      <RouterLink
+        class="admin__sidebar-link"
+        exact-active-class="admin__sidebar-link--active"
         to="/"
         ><KitIcon name="home" />Открыть главную</RouterLink
       >
