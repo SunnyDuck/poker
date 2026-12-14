@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_GOOGLE_APPS_SCRIPT_URL: ${{ vars.VITE_GOOGLE_APPS_SCRIPT_URL }}
+      VITE_POKER_API_URL: ${{ vars.VITE_POKER_API_URL }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,6 +33,7 @@ jobs:
       - name: Build site
         env:
           VITE_GOOGLE_APPS_SCRIPT_URL: ${{ vars.VITE_GOOGLE_APPS_SCRIPT_URL }}
+          VITE_POKER_API_URL: ${{ vars.VITE_POKER_API_URL }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

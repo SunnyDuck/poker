@@ -61,11 +61,11 @@
           }}
         </h1>
         <p v-if="checkingAccess">
-          Подождите, пока Google Таблица подтвердит запись. Настройки откроются
-          только после успешного ответа.
+          Подождите подтверждения доступа к записи. Настройки откроются только
+          после успешного ответа.
         </p>
         <p v-else>
-          Для изменения турниров подключите ключ записи из Apps Script. До этого
+          Для изменения турниров подключите ключ администратора. До этого
           доступны только публичные страницы с расписанием, рейтингом и
           результатами.
         </p>
@@ -90,7 +90,10 @@ const { handleAdminKeydown } = useAdminKeyboardNavigation();
 
 const canManage = computed(
   () =>
-    pokerStore.googleSyncStatus === "local" || pokerStore.googleAdminConnected,
+    pokerStore.googleSyncStatus === "local" ||
+    (pokerStore.googleAdminConnected &&
+      (pokerStore.syncBackend !== "api" ||
+        pokerStore.googleSyncStatus !== "conflict")),
 );
 const checkingAccess = computed(
   () =>

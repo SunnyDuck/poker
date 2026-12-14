@@ -1,0 +1,13 @@
+# Include these locations in an existing HTTPS server block.
+# POKER_ALLOWED_ORIGINS must contain the frontend origin, without a path.
+location /api/ {
+    proxy_pass http://127.0.0.1:3001;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 60s;
+    client_max_body_size 10m;
+}

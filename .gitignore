@@ -40,3 +40,6 @@ __screenshots__/
 
 # Playwright MCP inspection artifacts
 .playwright-mcp/
+
+# Database exports and migration backups
+/backups/

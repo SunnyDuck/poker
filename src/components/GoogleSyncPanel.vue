@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import { downloadBrowserBackup } from "@/services/browserBackup";
 import {
   getGoogleAdminKey,
   isGoogleAdminKeyRemembered,
   isGoogleSheetsConfigured,
   setGoogleAdminKeyRemembered,
 } from "@/services/googleSheets";
+import {
+  apiStoragePrefix,
+  getApiAdminKey,
+  isApiAdminKeyRemembered,
+  setApiAdminKeyRemembered,
+} from "@/services/pokerApi";
 import { usePokerStore } from "@/stores/poker";
 const pokerStore = usePokerStore();
 
-const adminKey = ref(getGoogleAdminKey());
-const rememberAccess = ref(isGoogleAdminKeyRemembered());
+const apiMode = pokerStore.syncBackend === "api";
 
-const configured = isGoogleSheetsConfigured();
+const adminKey = ref(apiMode ? getApiAdminKey() : getGoogleAdminKey());
+const rememberAccess = ref(
+  apiMode ? isApiAdminKeyRemembered() : isGoogleAdminKeyRemembered(),
+);
+
+const configured = apiMode || isGoogleSheetsConfigured();
 
 const busy = ref(false);
 const error = ref("");
@@ -23,8 +34,10 @@ const statusLabel = computed(
     ({
       local: "Локальный режим",
       connecting: "Подключаем…",
-      "read-only": "Google · просмотр",
-      connected: "Google · запись включена",
+      "read-only": apiMode ? "Сервер · просмотр" : "Google · просмотр",
+      connected: apiMode
+        ? "Сервер · запись включена"
+        : "Google · запись включена",
       saving: "Сохраняем…",
       error: "Ошибка синхронизации",
       conflict: "Нужна проверка данных",
@@ -49,7 +62,9 @@ const connect = async () => {
 const chooseTableVersion = async () => {
   if (
     !window.confirm(
-      "Загрузить данные из таблицы? Несохранённые изменения в этом браузере будут заменены.",
+      apiMode
+        ? "Загрузить данные с сервера? Перед заменой локальная копия будет скачана отдельным файлом."
+        : "Загрузить данные из таблицы? Несохранённые изменения в этом браузере будут заменены.",
     )
   )
     return;
@@ -70,7 +85,9 @@ const chooseTableVersion = async () => {
 const chooseBrowserVersion = async () => {
   if (
     !window.confirm(
-      "Записать данные из этого браузера в таблицу? Текущие данные таблицы будут заменены.",
+      apiMode
+        ? "Заменить данные сервера данными этого браузера? Предыдущая серверная версия останется в истории, локальная копия будет скачана отдельным файлом."
+        : "Записать данные из этого браузера в таблицу? Текущие данные таблицы будут заменены.",
     )
   )
     return;
@@ -95,7 +112,33 @@ const disconnect = () => {
 };
 
 const updateRememberAccess = () => {
-  setGoogleAdminKeyRemembered(rememberAccess.value);
+  if (apiMode) setApiAdminKeyRemembered(rememberAccess.value);
+  else setGoogleAdminKeyRemembered(rememberAccess.value);
+};
+
+const exportBrowserCopy = () => {
+  if (apiMode) {
+    try {
+      const raw = localStorage.getItem(`${apiStoragePrefix}:state`);
+      if (raw) {
+        downloadBrowserBackup(raw);
+        return;
+      }
+    } catch {
+      /* Export current data if browser storage is unavailable. */
+    }
+  }
+  downloadBrowserBackup(
+    JSON.stringify(
+      {
+        state: pokerStore.state,
+        exportedAt: new Date().toISOString(),
+        source: pokerStore.syncBackend,
+      },
+      null,
+      2,
+    ),
+  );
 };
 </script>
 
@@ -130,7 +173,11 @@ const updateRememberAccess = () => {
         @submit.prevent="connect"
       >
         <label class="field"
-          >Ключ записи из Apps Script
+          >{{
+            apiMode
+              ? "Ключ администратора сервера"
+              : "Ключ записи из Apps Script"
+          }}
           <input
             v-model="adminKey"
             type="password"
@@ -163,7 +210,11 @@ const updateRememberAccess = () => {
           :disabled="busy"
           @click="chooseTableVersion"
         >
-          Загрузить данные из таблицы
+          {{
+            apiMode
+              ? "Загрузить данные с сервера"
+              : "Загрузить данные из таблицы"
+          }}
         </button>
         <button
           class="button button--outline"
@@ -171,7 +222,11 @@ const updateRememberAccess = () => {
           :disabled="busy || !adminKey.trim()"
           @click="chooseBrowserVersion"
         >
-          Сохранить данные браузера в таблицу
+          {{
+            apiMode
+              ? "Сохранить данные браузера на сервер"
+              : "Сохранить данные браузера в таблицу"
+          }}
         </button>
       </div>
       <div
@@ -201,11 +256,27 @@ const updateRememberAccess = () => {
         <button class="text-button" type="button" @click="disconnect">
           Отключить запись
         </button>
+        <button
+          v-if="apiMode && pokerStore.googleSyncStatus === 'error'"
+          class="text-button"
+          type="button"
+          :disabled="busy"
+          @click="connect"
+        >
+          Повторить подключение
+        </button>
       </div>
       <p class="google-sync-panel__security-note">
-        При включении ключ сохранится в браузере этого компьютера. Google
-        проверяет его при каждой записи.
+        При включении ключ сохранится в браузере этого компьютера.
+        {{
+          apiMode
+            ? "Сервер проверяет его при каждой записи."
+            : "Google проверяет его при каждой записи."
+        }}
       </p>
+      <button class="text-button" type="button" @click="exportBrowserCopy">
+        Скачать локальную копию данных
+      </button>
       <p v-if="error" class="google-sync-panel__error" role="alert">
         {{ error }}
       </p>

@@ -8,20 +8,29 @@
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build",
+    "type-check": "vue-tsc --build && tsc --project tsconfig.server.json",
+    "api:dev": "node --experimental-strip-types --env-file-if-exists=.env.server.local --watch server/index.ts",
+    "api:start": "node --experimental-strip-types --env-file-if-exists=.env.server.local server/index.ts",
+    "api:migrate": "node --experimental-strip-types --env-file-if-exists=.env.server.local server/migrate.ts",
+    "api:export-google": "node --experimental-strip-types server/transfer.ts export-google",
+    "api:import": "node --experimental-strip-types --env-file-if-exists=.env.server.local server/transfer.ts import",
+    "test:api": "node --experimental-strip-types --test tests/api.test.ts tests/api-sync.test.mjs",
     "test": "node --experimental-strip-types --test tests/game.test.ts tests/chip-stacks.test.ts && node --experimental-strip-types --test tests/admin-keyboard-navigation.test.mjs tests/sheets-roundtrip.test.cjs tests/tournament-simulation.test.mjs tests/tournament-regressions.test.mjs",
     "lint": "eslint src --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,vue,css}\""
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "pinia": "^4.1.0",
     "vue": "^3.5.42",
-    "vue-router": "^5.5.1"
+    "vue-router": "^5.5.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@tsconfig/node24": "^24.0.5",
     "@types/node": "^24.13.4",
+    "@types/pg": "^8.23.1",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/tsconfig": "^0.9.1",
     "eslint": "^9.39.5",

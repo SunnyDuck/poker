@@ -14,9 +14,11 @@ const addTournament = () => {
 };
 const deleteTournament = (tournament: Tournament) => {
   const archiveNotice =
-    pokerStore.googleSyncStatus === "local"
-      ? ""
-      : " Вкладка турнира в Google Таблице останется в архиве.";
+    pokerStore.syncBackend === "api"
+      ? " Предыдущая версия останется в истории сервера."
+      : pokerStore.googleSyncStatus === "local"
+        ? ""
+        : " Вкладка турнира в Google Таблице останется в архиве.";
   if (
     window.confirm(
       `Удалить турнир «${tournament.title}»? Его результаты и раздачи исчезнут из приложения.${archiveNotice}`,
@@ -45,7 +47,9 @@ const dateLabel = (date: string) => {
         {{
           pokerStore.googleSyncStatus === "local"
             ? "Изменения сохраняются в этом браузере."
-            : "Изменения синхронизируются с Google Таблицей."
+            : pokerStore.syncBackend === "api"
+              ? "Изменения сохраняются на сервере и сразу отправляются на табло."
+              : "Изменения синхронизируются с Google Таблицей."
         }}
       </p>
     </div>
