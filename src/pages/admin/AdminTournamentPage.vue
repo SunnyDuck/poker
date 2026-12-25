@@ -300,26 +300,9 @@ onBeforeUnmount(cancelParticipantDrag);
             :disabled="tournament.gameInitialized"
         /></label>
       </div>
-      <div class="field-row">
-        <label class="field"
-          >Докупок на игрока<input
-            v-model.number="tournament.maxRebuys"
-            type="number"
-            min="0"
-            max="5"
-            :disabled="tournament.gameInitialized"
-        /></label>
-        <div class="field">
-          <span>Цена докупки</span
-          ><strong>По единому взносу: {{ tournament.buyIn }} ₽</strong>
-        </div>
-      </div>
-      <label class="field"
-        >Докупка до (Красноярск)<input
-          v-model="tournament.rebuyUntil"
-          type="time"
-          :disabled="tournament.gameInitialized"
-      /></label>
+      <p class="fine-print">
+        Докупки доступны весь турнир. Цена докупки равна взносу.
+      </p>
       <ul v-if="settingsErrors.length" class="validation-errors" role="alert">
         <li v-for="error in settingsErrors" :key="error">{{ error }}</li>
       </ul>

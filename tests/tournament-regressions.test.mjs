@@ -113,8 +113,6 @@ test("tournament regressions and a full eight-player game", async (testContext) 
           { startingStack: "" },
           { buyIn: -1 },
           { buyIn: NaN },
-          { maxRebuys: 6 },
-          { maxRebuys: 0.5 },
           { levels: [] },
           { levels: [{ small: 0, big: 0, minutes: 10, break: true }] },
           { levels: [{ small: 100, big: 50, minutes: 10 }] },
@@ -233,25 +231,52 @@ test("tournament regressions and a full eight-player game", async (testContext) 
     );
 
     await testContext.test(
-      "allows a rebuy before elimination and adds chips to the current stack",
+      "allows repeated rebuys after the old cutoff and credits mid-hand rebuys for the next hand",
       () => {
         const t = makeGame(2);
+        t.maxRebuys = 0;
+        t.rebuyUntil = "00:00";
+        assert.equal(s.canPlayerRebuy(t, ids[0]), false);
         assert.equal(s.startTimer(t), true);
-        assert.equal(t.stacks[ids[0]], t.startingStack);
-        assert.equal(s.canPlayerRebuy(t, ids[0], now), true);
-        assert.equal(s.rebuyPlayer(t, ids[0], now), true);
-        assert.equal(t.stacks[ids[0]], t.startingStack * 2);
-        assert.equal(t.rebuys[ids[0]], 1);
+        assert.equal(s.rebuyPlayer(t, ids[0]), true);
+        assert.equal(s.rebuyPlayer(t, ids[0]), true);
+        assert.equal(t.stacks[ids[0]], t.startingStack * 3);
+        assert.equal(t.rebuys[ids[0]], 2);
+        assert.equal(s.canPlayerRebuy(t, ids[2]), false);
+        assert.equal(s.startNextHand(t), true);
+        const hand = s.getCurrentHand(t);
+        const available = g.projectedStack(t, hand, ids[0]);
+        assert.equal(s.setHandBet(t, ids[0], "preflop", 1, available), true);
+        assert.equal(s.rebuyPlayer(t, ids[0]), true);
+        assert.equal(t.stacks[ids[0]], t.startingStack * 4);
+        assert.equal(g.isPlayerAllIn(t, hand, ids[0]), true);
         assert.equal(
-          s.canPlayerRebuy(t, ids[0], now),
+          s.setHandBet(t, ids[0], "preflop", 1, available + 1),
           false,
-          "the configured rebuy limit still applies",
         );
 
-        const handInProgress = makeGame(2);
-        assert.equal(s.startTimer(handInProgress), true);
-        assert.equal(s.startNextHand(handInProgress), true);
-        assert.equal(s.canPlayerRebuy(handInProgress, ids[0], now), false);
+        assert.equal(s.undoLastOperation(t), true);
+        assert.equal(t.rebuys[ids[0]], 2);
+        assert.equal(g.isPlayerAllIn(t, hand, ids[0]), true);
+        assert.equal(s.rebuyPlayer(t, ids[0]), true);
+        assert.equal(s.setHandFolded(t, ids[1], true), true);
+        s.setHandWinner(t, ids[0], true);
+        assert.equal(s.settleCurrentHand(t), true);
+        const stackAfterSettlement = t.stacks[ids[0]];
+        assert.equal(stackAfterSettlement, t.startingStack * 4 + 50);
+        assert.equal(s.startNextHand(t), true);
+        assert.equal(
+          s.getCurrentHand(t).startingStacks[ids[0]],
+          stackAfterSettlement,
+        );
+
+        assert.equal(s.rebuyPlayer(t, ids[0]), true);
+        assert.equal(s.cancelCurrentHand(t), true);
+        assert.equal(t.stacks[ids[0]], stackAfterSettlement + t.startingStack);
+        assert.equal(s.undoLastOperation(t), true);
+        assert.equal(t.stacks[ids[0]], stackAfterSettlement);
+        s.finishTournament(t);
+        assert.equal(s.rebuyPlayer(t, ids[0]), false);
       },
     );
 
@@ -327,7 +352,7 @@ test("tournament regressions and a full eight-player game", async (testContext) 
         s.startTimer(t);
         const initial = JSON.parse(JSON.stringify(t.stacks));
         knockout(t, ids[1]);
-        assert.equal(s.rebuyPlayer(t, ids[1], now), true);
+        assert.equal(s.rebuyPlayer(t, ids[1]), true);
         assert.equal(s.undoLastOperation(t), true);
         assert.equal(t.stacks[ids[1]], 0);
         assert.equal(t.rebuys[ids[1]], 0);
@@ -431,7 +456,7 @@ test("tournament regressions and a full eight-player game", async (testContext) 
         s.nextLevel(t);
         warmup([ids[1], ids[2]]);
         knockout(t, ids[7]);
-        assert.equal(s.rebuyPlayer(t, ids[7], now), true);
+        assert.equal(s.rebuyPlayer(t, ids[7]), true);
         assert.equal(chips(), 18000);
         s.nextLevel(t);
         assert.equal(s.startNextHand(t), false);

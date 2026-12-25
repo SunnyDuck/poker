@@ -16,16 +16,6 @@ export const tournamentSettingsErrors = (tournament: Tournament): string[] => {
   )
     errors.push("Стартовый стек должен быть положительным целым числом.");
   if (
-    !Number.isInteger(tournament.maxRebuys) ||
-    tournament.maxRebuys < 0 ||
-    tournament.maxRebuys > 5
-  )
-    errors.push("Количество докупок должно быть целым числом от 0 до 5.");
-  if (tournament.rebuyUntil !== "" && !isValidTime(tournament.rebuyUntil))
-    errors.push(
-      "Укажите корректное время окончания докупок или оставьте поле пустым.",
-    );
-  if (
     !tournament.levels.length ||
     tournament.levels.every((level) => level.break)
   )

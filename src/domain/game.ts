@@ -323,8 +323,11 @@ export const projectedStack = (
   playerId: string,
 ): number => {
   const currentStack = tournament.stacks[playerId] ?? 0;
+  const handStack = hand.settled
+    ? currentStack
+    : Math.min(currentStack, hand.startingStacks?.[playerId] ?? currentStack);
   const player = hand.players[playerId];
-  return currentStack - (player ? playerHandContribution(player) : 0);
+  return handStack - (player ? playerHandContribution(player) : 0);
 };
 
 export const isPlayerAllIn = (
@@ -508,7 +511,7 @@ export const canSettlePokerHand = (
         Object.values(player.bets)
           .flat()
           .some((amount) => !Number.isSafeInteger(amount) || amount < 0) ||
-        playerHandContribution(player) > (tournament.stacks[id] ?? 0),
+        projectedStack(tournament, hand, id) < 0,
     )
   )
     return false;

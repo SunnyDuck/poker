@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 
 import KitIcon from "@/components/KitIcon.vue";
 import {
@@ -69,19 +69,6 @@ const banksAwaitingWinner = computed(
         : [index === 0 ? "Основной банк" : `Побочный банк ${index}`],
     ) ?? [],
 );
-
-const now = ref(Date.now());
-
-let clockInterval: number | undefined;
-
-onMounted(() => {
-  clockInterval = window.setInterval(() => {
-    now.value = Date.now();
-  }, 500);
-});
-onUnmounted(() => {
-  if (clockInterval != null) window.clearInterval(clockInterval);
-});
 
 const pot = computed(() => (hand.value ? handPot(hand.value) : 0));
 const streetActionCount = computed(() => {
@@ -168,14 +155,15 @@ const handParticipants = computed(() => {
       isPlayerVisibleOnStreet(player, currentHand.street),
     );
 });
-const wagersWithinStacks = computed(() =>
-  hand.value
-    ? Object.entries(hand.value.players).every(
-        ([id, player]) =>
-          playerHandContribution(player) <= (props.tournament.stacks[id] ?? 0),
-      )
-    : false,
-);
+const wagersWithinStacks = computed(() => {
+  const currentHand = hand.value;
+  return (
+    currentHand &&
+    Object.keys(currentHand.players).every(
+      (id) => projectedStack(props.tournament, currentHand, id) >= 0,
+    )
+  );
+});
 const canSettle = computed(() => {
   return Boolean(
     hand.value &&
@@ -298,14 +286,13 @@ const availableForAction = (
   street: HandStreet,
   actionIndex: number,
 ): number => {
-  const player = hand.value?.players[playerId];
-  if (!player) return 0;
+  const currentHand = hand.value;
+  const player = currentHand?.players[playerId];
+  if (!currentHand || !player) return 0;
   const currentAction = player.bets[street]?.[actionIndex] ?? 0;
   return Math.max(
     0,
-    (props.tournament.stacks[playerId] ?? 0) -
-      playerHandContribution(player) +
-      currentAction,
+    projectedStack(props.tournament, currentHand, playerId) + currentAction,
   );
 };
 
@@ -686,16 +673,17 @@ const cancelHand = () => {
 
 const onRebuy = (playerId: string) => {
   const player = participants.value.find((entry) => entry.id === playerId);
+  const timing = hand.value ? " Фишки доступны со следующей раздачи." : "";
   if (
     !player ||
     !window.confirm(
-      `Добавить ${player.name} докупку за ${props.tournament.rebuyCost} ₽? К стеку ${props.tournament.stacks[playerId] ?? 0} будет добавлено ${props.tournament.startingStack} фишек.`,
+      `Добавить ${player.name} докупку за ${props.tournament.rebuyCost} ₽? К стеку ${props.tournament.stacks[playerId] ?? 0} будет добавлено ${props.tournament.startingStack} фишек.${timing}`,
     )
   )
     return;
   if (!pokerStore.rebuyPlayer(props.tournament, playerId))
     message.value = "Докупка сейчас недоступна.";
-  else message.value = `${player.name} получил докупку.`;
+  else message.value = `${player.name} получил докупку.${timing}`;
 };
 
 const onElimination = (playerId: string) => {
@@ -1218,37 +1206,22 @@ const stageName = (street: HandStreet): string => {
               ₽
             </td>
             <td class="player-game-action">
-              <template
-                v-if="
-                  tournament.gameInitialized &&
-                  tournament.places[player.id] == null
-                "
-              >
-                <span v-if="hand" class="muted">
-                  {{
-                    (tournament.stacks[player.id] ?? 0) === 0
-                      ? "Ждём конца раздачи"
-                      : "Раздача идёт"
-                  }}
-                </span>
-                <template v-else>
-                  <button
-                    v-if="pokerStore.canPlayerRebuy(tournament, player.id, now)"
-                    class="text-button"
-                    type="button"
-                    @click="onRebuy(player.id)"
-                  >
-                    ＋ Докупка
-                  </button>
-                  <button
-                    v-if="(tournament.stacks[player.id] ?? 0) === 0"
-                    class="text-button danger-text"
-                    type="button"
-                    @click="onElimination(player.id)"
-                  >
-                    Подтвердить вылет
-                  </button>
-                </template>
+              <template v-if="pokerStore.canPlayerRebuy(tournament, player.id)">
+                <button
+                  class="text-button"
+                  type="button"
+                  @click="onRebuy(player.id)"
+                >
+                  ＋ Докупка
+                </button>
+                <button
+                  v-if="!hand && (tournament.stacks[player.id] ?? 0) === 0"
+                  class="text-button danger-text"
+                  type="button"
+                  @click="onElimination(player.id)"
+                >
+                  Подтвердить вылет
+                </button>
               </template>
               <span
                 v-else-if="tournament.places[player.id] != null"

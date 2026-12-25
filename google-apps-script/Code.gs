@@ -8,7 +8,7 @@ const ACTIONS_SHEET_NAME = 'Журнал действий'
 const READABLE_SCHEMA_VERSION = 'readable-v1'
 const ADMIN_KEY_PROPERTY = 'FRIENDLY_POKER_ADMIN_KEY'
 const SPREADSHEET_ID_PROPERTY = 'FRIENDLY_POKER_SPREADSHEET_ID'
-const MAX_STATE_LENGTH = 450000
+const MAX_STATE_LENGTH = 2_000_000
 const API_VERSION = 6
 const KRASNOYARSK_TIME_ZONE = 'Asia/Krasnoyarsk'
 const TOURNAMENT_SECTION_ROW = 16
@@ -97,6 +97,7 @@ function doPost(event) {
 
   const payload = String(parameters.payload || '')
   if (payload.length === 0 || payload.length > MAX_STATE_LENGTH) {
+    console.warn('Google Sheets write rejected: state size ' + payload.length + ' characters; allowed range 1–' + MAX_STATE_LENGTH + '.')
     return output_({ ok: false, error: 'Invalid state size' })
   }
 
@@ -419,8 +420,8 @@ function writeTournamentSheet_(spreadsheet, tournament, playerNames) {
     ['Взнос, ₽', tournament.buyIn],
     ['Стартовый стек', tournament.startingStack],
     ['Стоимость докупки, ₽', tournament.rebuyCost],
-    ['Лимит докупок', tournament.maxRebuys],
-    ['Докупки до', tournament.rebuyUntil],
+    ['Прежний лимит докупок', tournament.maxRebuys],
+    ['Прежнее время окончания докупок', tournament.rebuyUntil],
     ['Текущий уровень', Number(tournament.currentLevel) + 1],
     ['Осталось секунд', tournament.secondsRemaining],
     ['Таймер запущен', tournament.timerStartedAt === null ? '' : new Date(tournament.timerStartedAt).toISOString()],

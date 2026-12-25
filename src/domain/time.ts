@@ -14,9 +14,6 @@ const krasnoyarskParts = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
 });
 
 export const formatKrasnoyarskDateTime = (
@@ -71,35 +68,4 @@ export const formatCountdown = (seconds: number): string => {
   return `${Math.floor(whole / 60)
     .toString()
     .padStart(2, "0")}:${(whole % 60).toString().padStart(2, "0")}`;
-};
-
-export const isBeforeKrasnoyarskCutoff = (
-  startedAt: number | null | undefined,
-  cutoff: string,
-  now = Date.now(),
-): boolean => {
-  if (!cutoff) return true;
-  const cutoffMatch = isValidTime(cutoff)
-    ? cutoff.match(/^(\d{2}):(\d{2})$/)
-    : null;
-  if (!cutoffMatch) return false;
-
-  const parts = (timestamp: number) =>
-    Object.fromEntries(
-      krasnoyarskParts
-        .formatToParts(new Date(timestamp))
-        .map(({ type, value }) => [type, value]),
-    );
-  const nowParts = parts(now);
-  if (startedAt != null) {
-    const startParts = parts(startedAt);
-    const nowDate = `${nowParts.year}-${nowParts.month}-${nowParts.day}`;
-    const startDate = `${startParts.year}-${startParts.month}-${startParts.day}`;
-    if (nowDate > startDate) return false;
-    if (nowDate < startDate) return true;
-  }
-
-  const nowMinutes = Number(nowParts.hour) * 60 + Number(nowParts.minute);
-  const cutoffMinutes = Number(cutoffMatch[1]) * 60 + Number(cutoffMatch[2]);
-  return nowMinutes <= cutoffMinutes;
 };

@@ -11,7 +11,7 @@ import {
   settlePokerHand,
   streetActionRequirements,
 } from "@/domain/game";
-import { isBeforeKrasnoyarskCutoff, krasnoyarskToday } from "@/domain/time";
+import { krasnoyarskToday } from "@/domain/time";
 import type {
   DemoState,
   HandStreet,
@@ -375,11 +375,9 @@ export const createPokerActions = (state: DemoState) => {
       normalizedAmount !== previousAmount
     )
       return false;
-    const contributionWithoutAction =
-      playerHandContribution(player) - previousAmount;
     if (
-      contributionWithoutAction + normalizedAmount >
-      (tournament.stacks[playerId] ?? 0)
+      normalizedAmount >
+      projectedStack(tournament, hand, playerId) + previousAmount
     )
       return false;
 
@@ -571,34 +569,19 @@ export const createPokerActions = (state: DemoState) => {
     return contenders === 1 || (contenders > 1 && hand.street === "river");
   };
 
-  const canPlayerRebuy = (
-    tournament: Tournament,
-    playerId: string,
-    now = Date.now(),
-  ): boolean => {
-    if (!tournament.participantIds.includes(playerId)) return false;
-    if (
-      tournament.status !== "live" ||
-      !tournament.gameInitialized ||
-      getCurrentHand(tournament)
-    )
-      return false;
-    if (tournament.places[playerId] != null) return false;
-    if ((tournament.rebuys[playerId] ?? 0) >= tournament.maxRebuys)
-      return false;
-    return isBeforeKrasnoyarskCutoff(
-      tournament.startedAt,
-      tournament.rebuyUntil,
-      now,
-    );
-  };
+  const canPlayerRebuy = (tournament: Tournament, playerId: string): boolean =>
+    tournament.status === "live" &&
+    tournament.gameInitialized &&
+    tournament.participantIds.includes(playerId) &&
+    tournament.places[playerId] == null;
 
-  const rebuyPlayer = (
-    tournament: Tournament,
-    playerId: string,
-    now = Date.now(),
-  ): boolean => {
-    if (!canPlayerRebuy(tournament, playerId, now)) return false;
+  const rebuyPlayer = (tournament: Tournament, playerId: string): boolean => {
+    if (!canPlayerRebuy(tournament, playerId)) return false;
+    const hand = getCurrentHand(tournament);
+    if (hand?.players[playerId]) {
+      hand.startingStacks ??= {};
+      hand.startingStacks[playerId] ??= tournament.stacks[playerId] ?? 0;
+    }
     pushCheckpoint(
       tournament,
       makeCheckpoint(tournament, "rebuy", `Докупка: ${playerName(playerId)}`),
@@ -797,7 +780,7 @@ export const createPokerActions = (state: DemoState) => {
     const checkpoint = tournament.operationHistory?.at(-1);
     return Boolean(
       checkpoint &&
-      !getCurrentHand(tournament) &&
+      (checkpoint.kind === "rebuy" || !getCurrentHand(tournament)) &&
       checkpoint.handNumber === (tournament.hands.at(-1)?.number ?? 0),
     );
   };
@@ -829,8 +812,14 @@ export const createPokerActions = (state: DemoState) => {
   };
 
   const cancelCurrentHand = (tournament: Tournament): boolean => {
-    if (!getCurrentHand(tournament)) return false;
+    const hand = getCurrentHand(tournament);
+    if (!hand) return false;
     tournament.hands.pop();
+    const previousHandNumber = tournament.hands.at(-1)?.number ?? 0;
+    for (const checkpoint of tournament.operationHistory ?? []) {
+      if (checkpoint.kind === "rebuy" && checkpoint.handNumber === hand.number)
+        checkpoint.handNumber = previousHandNumber;
+    }
     return true;
   };
 

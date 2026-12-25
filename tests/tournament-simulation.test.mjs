@@ -108,7 +108,6 @@ test("runs a seeded six-player tournament and restores every hand from local and
       startedAt: Date.parse("2026-11-24T11:00:00.000Z"),
     });
 
-    const testNow = Date.parse("2026-11-24T12:00:00.000Z"); // 19:00 in Krasnoyarsk, before the rebuy cutoff.
     const simulationSeed = Number(process.env.SIMULATION_SEED ?? 0x5eed1234);
     const random = seededRandom(simulationSeed);
     const expectedInitialChips = players.length * tournament.startingStack;
@@ -370,16 +369,8 @@ test("runs a seeded six-player tournament and restores every hand from local and
 
     const firstBust = playKnockoutHand(playerIds[5], playerIds[0]);
     roleHistory.push(firstBust.roles);
-    assert.equal(store.canPlayerRebuy(tournament, playerIds[5], testNow), true);
-    assert.equal(
-      store.canPlayerRebuy(
-        tournament,
-        playerIds[5],
-        Date.parse("2026-11-24T12:31:00.000Z"),
-      ),
-      false,
-    );
-    assert.equal(store.rebuyPlayer(tournament, playerIds[5], testNow), true);
+    assert.equal(store.canPlayerRebuy(tournament, playerIds[5]), true);
+    assert.equal(store.rebuyPlayer(tournament, playerIds[5]), true);
     expectedChips += tournament.startingStack;
     assert.equal(tournament.rebuys[playerIds[5]], 1);
     assert.equal(tournament.stacks[playerIds[5]], tournament.startingStack);
@@ -389,17 +380,13 @@ test("runs a seeded six-player tournament and restores every hand from local and
     roleHistory.push(...postRebuyHands.map((hand) => hand.roles));
     const secondBust = playKnockoutHand(playerIds[5], playerIds[0]);
     roleHistory.push(secondBust.roles);
-    assert.equal(
-      store.canPlayerRebuy(tournament, playerIds[5], testNow),
-      false,
-      "the rebuy limit is one",
-    );
-    assert.equal(store.rebuyPlayer(tournament, playerIds[5], testNow), false);
+    assert.equal(store.canPlayerRebuy(tournament, playerIds[5]), true);
     assert.equal(
       store.confirmPlayerElimination(tournament, playerIds[5]),
       true,
     );
     assert.equal(tournament.places[playerIds[5]], 6);
+    assert.equal(store.rebuyPlayer(tournament, playerIds[5]), false);
 
     for (const [loserId, winnerId, expectedPlace] of [
       [playerIds[4], playerIds[0], 5],
