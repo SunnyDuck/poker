@@ -438,129 +438,138 @@ const tournamentDate = computed(() =>
         class="screen__info-panel"
         aria-label="Уровень блайндов и время турнира"
       >
-        <div class="screen__info-heading">
-          <div class="eyebrow">{{ tournament.title.toUpperCase() }}</div>
-          <span
-            class="screen__status"
-            :class="`status--${tournament.status}`"
-            >{{ statusLabel }}</span
-          >
-        </div>
-
-        <div class="screen__level-title">
-          <span>{{ currentLevel?.break ? "ПЕРЕРЫВ" : "ТЕКУЩИЙ УРОВЕНЬ" }}</span>
-          <strong v-if="!currentLevel?.break">{{
-            tournament.currentLevel + 1
-          }}</strong>
-        </div>
-
-        <div
-          class="screen__clock-card"
-          :class="{ 'screen__clock-card--expired': expired }"
-        >
-          <div class="screen__clock-label">
-            {{
-              tournament.status === "finished"
-                ? "ТУРНИР ЗАВЕРШЁН"
-                : expired
-                  ? "ВРЕМЯ УРОВНЯ ИСТЕКЛО"
-                  : tournament.timerStartedAt === null
-                    ? "ТАЙМЕР НА ПАУЗЕ"
-                    : "ДО ОКОНЧАНИЯ УРОВНЯ"
-            }}
-          </div>
-          <div class="screen__timer">{{ countdown }}</div>
-          <p v-if="expired" class="screen__expired-hint" role="status">
-            {{
-              nextLevel
-                ? "Смена уровня — вручную"
-                : "Последний уровень · завершение вручную"
-            }}
-          </p>
-        </div>
-        <div v-if="!currentLevel?.break" class="screen__blinds">
-          <div>
-            <span>МАЛЫЙ БЛАЙНД</span
-            ><strong>{{
-              numberFormat.format(currentLevel?.small ?? 0)
-            }}</strong>
-          </div>
-          <i aria-hidden="true"></i>
-          <div>
-            <span>БОЛЬШОЙ БЛАЙНД</span
-            ><strong>{{ numberFormat.format(currentLevel?.big ?? 0) }}</strong>
-          </div>
-        </div>
-
-        <div class="screen__next-level">
-          <span>{{
-            nextLevel?.break ? "ДАЛЕЕ · ПЕРЕРЫВ" : "СЛЕДУЮЩИЙ УРОВЕНЬ"
-          }}</span>
-          <strong v-if="nextLevel && !nextLevel.break"
-            >{{ numberFormat.format(nextLevel.small) }} /
-            {{ numberFormat.format(nextLevel.big) }}</strong
-          >
-          <strong v-else-if="!nextLevel">Последний уровень</strong>
-          <small v-if="currentLevel?.minutes"
-            >Длительность уровня: {{ currentLevel.minutes }} мин.</small
-          >
-        </div>
-
-        <div class="screen__game-details">
-          <div class="screen__detail-hand">
-            <span>{{
-              currentHand
-                ? `РАЗДАЧА № ${currentHand.number}`
-                : lastHand
-                  ? `ПОСЛЕДНЯЯ РАЗДАЧА № ${lastHand.number}`
-                  : "РАЗДАЧИ"
-            }}</span>
-            <strong>{{
-              currentHand
-                ? handStreetLabel
-                : lastHand
-                  ? "Завершена"
-                  : "Ещё не начаты"
-            }}</strong>
-          </div>
-          <div class="screen__detail-pot">
-            <span>Банк</span
-            ><strong>{{ numberFormat.format(handPotValue) }}</strong>
-          </div>
-        </div>
-
-        <div class="screen__tournament-details">
-          <div>
-            <span>{{
-              tournament.status === "finished"
-                ? "Победителей"
-                : tournament.gameInitialized
-                  ? "В игре"
-                  : "Участников"
-            }}</span><strong
-              >{{ activePlayers }} / {{ gameRoster.length }}</strong
+        <div class="screen__info-content">
+          <div class="screen__info-heading">
+            <div class="eyebrow">{{ tournament.title.toUpperCase() }}</div>
+            <span
+              class="screen__status"
+              :class="`status--${tournament.status}`"
+              >{{ statusLabel }}</span
             >
           </div>
-          <div>
-            <span>Взнос</span
-            ><strong>{{ numberFormat.format(tournament.buyIn) }} ₽</strong>
-          </div>
-          <div>
-            <span>Стартовый стек</span
-            ><strong>{{
-              numberFormat.format(tournament.startingStack)
+
+          <div class="screen__level-title">
+            <span>{{
+              currentLevel?.break ? "ПЕРЕРЫВ" : "ТЕКУЩИЙ УРОВЕНЬ"
+            }}</span>
+            <strong v-if="!currentLevel?.break">{{
+              tournament.currentLevel + 1
             }}</strong>
           </div>
-        </div>
 
-        <footer class="screen__footer">
-          <span>{{
-            tournament.startedAt == null
-              ? `Плановый старт ${tournament.startTime}`
-              : `Старт ${formatKrasnoyarskDateTime(tournament.startedAt)} · Красноярск`
-          }}</span>
-          <span>{{ tournamentDate }} · Красноярск</span>
-        </footer>
+          <div
+            class="screen__clock-card"
+            :class="{ 'screen__clock-card--expired': expired }"
+          >
+            <div class="screen__clock-label">
+              {{
+                tournament.status === "finished"
+                  ? "ТУРНИР ЗАВЕРШЁН"
+                  : expired
+                    ? "ВРЕМЯ УРОВНЯ ИСТЕКЛО"
+                    : tournament.timerStartedAt === null
+                      ? "ТАЙМЕР НА ПАУЗЕ"
+                      : "ДО ОКОНЧАНИЯ УРОВНЯ"
+              }}
+            </div>
+            <div class="screen__timer">{{ countdown }}</div>
+            <p v-if="expired" class="screen__expired-hint" role="status">
+              {{
+                nextLevel
+                  ? "Смена уровня — вручную"
+                  : "Последний уровень · завершение вручную"
+              }}
+            </p>
+          </div>
+          <div v-if="!currentLevel?.break" class="screen__blinds">
+            <div>
+              <span>МАЛЫЙ БЛАЙНД</span
+              ><strong>{{
+                numberFormat.format(currentLevel?.small ?? 0)
+              }}</strong>
+            </div>
+            <i aria-hidden="true"></i>
+            <div>
+              <span>БОЛЬШОЙ БЛАЙНД</span
+              ><strong>{{
+                numberFormat.format(currentLevel?.big ?? 0)
+              }}</strong>
+            </div>
+          </div>
+
+          <div class="screen__next-level">
+            <span>
+              {{ nextLevel?.break ? "ДАЛЕЕ · ПЕРЕРЫВ" : "СЛЕДУЮЩИЙ УРОВЕНЬ" }}
+              <small v-if="currentLevel?.minutes">
+                · {{ currentLevel.minutes }} мин.
+              </small>
+            </span>
+            <strong v-if="nextLevel && !nextLevel.break"
+              >{{ numberFormat.format(nextLevel.small) }} /
+              {{ numberFormat.format(nextLevel.big) }}</strong
+            >
+            <strong v-else-if="!nextLevel">Последний уровень</strong>
+          </div>
+
+          <div class="screen__game-details">
+            <div class="screen__detail-hand">
+              <span>{{
+                currentHand
+                  ? `РАЗДАЧА № ${currentHand.number}`
+                  : lastHand
+                    ? `ПОСЛЕДНЯЯ РАЗДАЧА № ${lastHand.number}`
+                    : "РАЗДАЧИ"
+              }}</span>
+              <strong>{{
+                currentHand
+                  ? handStreetLabel
+                  : lastHand
+                    ? "Завершена"
+                    : "Ещё не начаты"
+              }}</strong>
+            </div>
+            <div class="screen__detail-pot">
+              <span>Банк</span
+              ><strong>{{ numberFormat.format(handPotValue) }}</strong>
+            </div>
+          </div>
+
+          <div class="screen__tournament-details">
+            <div>
+              <span>{{
+                tournament.status === "finished"
+                  ? "Победителей"
+                  : tournament.gameInitialized
+                    ? "В игре"
+                    : "Участников"
+              }}</span><strong
+                >{{ activePlayers }} / {{ gameRoster.length }}</strong
+              >
+            </div>
+            <div>
+              <span>Взнос</span
+              ><strong>{{ numberFormat.format(tournament.buyIn) }} ₽</strong>
+            </div>
+            <div>
+              <span>Стартовый стек</span
+              ><strong>{{
+                numberFormat.format(tournament.startingStack)
+              }}</strong>
+            </div>
+          </div>
+
+          <footer class="screen__footer">
+            <span>{{
+              tournament.startedAt == null
+                ? `Плановый старт ${tournament.startTime}`
+                : `Старт ${formatKrasnoyarskDateTime(tournament.startedAt)} · Красноярск`
+            }}</span>
+            <span>{{ tournamentDate }} · Красноярск</span>
+          </footer>
+        </div>
+        <div class="screen__video-panel" aria-hidden="true">
+          <div class="screen__video-window"></div>
+        </div>
       </aside>
     </div>
   </main>
@@ -638,7 +647,8 @@ const tournamentDate = computed(() =>
 }
 
 .screen__table-panel,
-.screen__info-panel {
+.screen__info-content,
+.screen__video-panel {
   min-width: 0;
   min-height: 0;
   border: 1px solid rgba(221, 238, 115, 0.2);
@@ -1091,15 +1101,41 @@ const tournamentDate = computed(() =>
 }
 
 .screen__info-panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(12px, 2.2vh, 22px);
+}
+
+.screen__info-content {
   display: flex;
+  min-height: 0;
   flex-direction: column;
   justify-content: space-between;
-  gap: clamp(8px, 1.2vh, 16px);
-  padding: clamp(18px, 2vw, 30px);
+  gap: clamp(3px, 0.4vh, 4px);
+  padding: clamp(12px, 1.8vh, 18px) clamp(18px, 2vw, 30px);
+  overflow: auto;
+}
+
+.screen__info-content > * {
+  flex-shrink: 0;
+}
+
+.screen__video-panel {
+  padding: 16px clamp(18px, 2vw, 30px);
+}
+
+.screen__video-window {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #555b65;
+  border-radius: 12px;
+  background: #454a52;
 }
 
 .screen__info-heading .eyebrow {
-  font-size: clamp(14px, 1.5vh, 18px);
+  font-size: clamp(11px, 1.3vh, 13px);
 }
 
 .screen__info-heading {
@@ -1149,7 +1185,7 @@ const tournamentDate = computed(() =>
 .screen__level-title strong {
   color: #fff;
   font:
-    700 32px/1 "Playfair Display",
+    700 22px/1 "Playfair Display",
     Georgia,
     serif;
 }
@@ -1159,7 +1195,7 @@ const tournamentDate = computed(() =>
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: clamp(8px, 1.4vh, 15px);
+  padding: clamp(8px, 1.1vh, 11px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
   background: rgba(18, 24, 34, 0.2);
@@ -1173,7 +1209,7 @@ const tournamentDate = computed(() =>
 
 .screen__blinds strong {
   color: #ffc926;
-  font-size: clamp(38px, 4.6vw, 68px);
+  font-size: clamp(28px, 3.8vh, 38px);
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1181,12 +1217,12 @@ const tournamentDate = computed(() =>
 
 .screen__blinds i {
   width: 1px;
-  height: 58px;
+  height: 48px;
   background: rgba(255, 255, 255, 0.22);
 }
 
 .screen__clock-card {
-  padding: clamp(10px, 1.6vh, 16px);
+  padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 12px;
   text-align: center;
@@ -1199,7 +1235,7 @@ const tournamentDate = computed(() =>
 .screen__timer {
   margin-top: 2px;
   color: #ddee73;
-  font-size: clamp(60px, 8.5vw, 140px);
+  font-size: clamp(48px, 9vh, 90px);
   font-weight: 500;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -1217,7 +1253,7 @@ const tournamentDate = computed(() =>
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 4px 10px;
-  padding: clamp(9px, 1.2vh, 14px);
+  padding: 8px 12px;
   border: 1px solid rgba(221, 238, 115, 0.32);
   border-radius: 12px;
   background: rgba(221, 238, 115, 0.08);
@@ -1225,15 +1261,16 @@ const tournamentDate = computed(() =>
 
 .screen__next-level strong {
   color: #ffc926;
-  font-size: clamp(22px, 2.8vh, 30px);
+  font-size: clamp(18px, 2.2vh, 22px);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .screen__next-level small {
-  grid-column: 1 / -1;
   color: #c1cec5;
-  font-size: clamp(12px, 1.4vh, 15px);
+  font-size: 11px;
+  letter-spacing: normal;
+  white-space: nowrap;
 }
 
 .screen__game-details {
@@ -1241,7 +1278,7 @@ const tournamentDate = computed(() =>
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: clamp(10px, 1.5vh, 16px);
+  padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
   background: rgba(18, 24, 34, 0.2);
@@ -1255,7 +1292,7 @@ const tournamentDate = computed(() =>
 .screen__detail-hand strong,
 .screen__detail-pot strong {
   color: #fff;
-  font-size: clamp(20px, 2.7vh, 28px);
+  font-size: clamp(16px, 1.9vh, 19px);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
@@ -1285,21 +1322,21 @@ const tournamentDate = computed(() =>
 
 .screen__tournament-details span {
   color: #c1cec5;
-  font-size: clamp(12px, 1.4vh, 15px);
+  font-size: 12px;
 }
 
 .screen__tournament-details strong {
   color: #ffc926;
-  font-size: clamp(18px, 2.2vh, 24px);
+  font-size: clamp(15px, 1.8vh, 18px);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
 .screen__footer {
   padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
   color: #c1cec5;
-  font-size: clamp(11px, 1.2vh, 13px);
+  font-size: 11px;
+  flex-wrap: wrap;
 }
 
 .screen__missing {
@@ -1328,6 +1365,9 @@ const tournamentDate = computed(() =>
 
 @media (max-width: 680px) {
   .screen__page {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
     padding: 10px;
     gap: 8px;
   }
@@ -1339,6 +1379,7 @@ const tournamentDate = computed(() =>
   }
 
   .screen__table-panel {
+    min-height: 420px;
     padding: 10px;
   }
 
@@ -1416,10 +1457,24 @@ const tournamentDate = computed(() =>
   }
 
   .screen__info-panel {
+    grid-template-rows: auto auto;
+    gap: 8px;
+  }
+
+  .screen__info-content {
     display: grid;
     grid-template-columns: 1fr 1.1fr;
     gap: 7px 10px;
     padding: 9px 11px;
+  }
+
+  .screen__video-panel {
+    padding: 12px;
+  }
+
+  .screen__video-window {
+    max-width: 480px;
+    margin-inline: auto;
   }
 
   .screen__info-heading,
