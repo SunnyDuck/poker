@@ -594,7 +594,6 @@ function readJsonChunks_(sheet, row, column) {
 function writeActionsSheet_(spreadsheet, tournaments, playerNames) {
   let sheet = spreadsheet.getSheetByName(ACTIONS_SHEET_NAME)
   if (!sheet) sheet = spreadsheet.insertSheet(ACTIONS_SHEET_NAME)
-  clearSheetContents_(sheet)
 
   const rows = [['Турнир', '№ раздачи', 'Улица', 'Игрок', 'Действие №', 'Тип действия', 'Фишки']]
   const labels = { check: 'Чек', call: 'Колл', bet: 'Ставка', raise: 'Рейз', 'all-in': 'Олл-ин', 'small-blind': 'Малый блайнд', 'big-blind': 'Большой блайнд' }
@@ -628,6 +627,9 @@ function writeActionsSheet_(spreadsheet, tournaments, playerNames) {
     })
   })
 
+  const maxRows = sheet.getMaxRows()
+  if (rows.length > maxRows) sheet.insertRowsAfter(maxRows, rows.length - maxRows)
+  clearSheetContents_(sheet)
   sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows)
   sheet.setFrozenRows(1)
   sheet.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#dfe9e2')
