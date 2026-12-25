@@ -39,6 +39,9 @@ const hand = computed(() => pokerStore.getCurrentHand(props.tournament));
 const distribution = computed(() =>
   hand.value ? handDistribution(hand.value) : null,
 );
+const hasSplitPot = computed(() =>
+  distribution.value?.pots.some((bank) => bank.winnerIds.length > 1),
+);
 
 const playerWinsAllSelectableBanks = (playerId: string): boolean => {
   if ((distribution.value?.pots.length ?? 0) > 1) {
@@ -602,21 +605,33 @@ const addActionColumn = () => {
   message.value = "";
 };
 
+const onPotWinnerChange = (potId: string, playerId: string, event: Event) => {
+  const selected = (event.target as HTMLInputElement).checked;
+  if (distribution.value?.pots.length === 1) {
+    pokerStore.setHandWinner(props.tournament, playerId, selected);
+  } else {
+    pokerStore.setHandPotWinner(props.tournament, potId, playerId, selected);
+  }
+};
+
+const payoutPreview = computed(() =>
+  Object.entries(distribution.value?.awards ?? {})
+    .map(([id, amount]) => `${playerName(id)}: ${chipFormat.format(amount)}`)
+    .join(", "),
+);
+
 const closeHand = () => {
   if (!canSettle.value || !distribution.value) return;
-  const payouts = Object.entries(distribution.value.awards)
-    .map(([id, amount]) => `${playerName(id)}: ${chipFormat.format(amount)}`)
-    .join(", ");
   if (
     !window.confirm(
-      `Начислить банк раздачи №${hand.value?.number}? ${payouts || "Нет призовых выплат"}. Неуравнённые ставки будут возвращены.`,
+      `Начислить банк раздачи №${hand.value?.number}? ${payoutPreview.value || "Нет призовых выплат"}. Неуравнённые ставки будут возвращены.`,
     )
   )
     return;
   if (!pokerStore.settleCurrentHand(props.tournament)) {
     message.value =
       pot.value > 0
-        ? "Отметьте игрока, который забирает банк."
+        ? "Отметьте всех победителей банка."
         : "Не удалось завершить раздачу.";
     return;
   }
@@ -969,7 +984,20 @@ const stageName = (street: HandStreet): string => {
           может выиграть. Ниже можно выбрать победителя отдельно для каждого
           банка.
         </p>
-        <div v-if="distribution.pots.length > 1" class="side-pot-list">
+        <div
+          v-if="
+            distribution.pots.length > 1 ||
+            (hand.street === 'river' && distribution.pots.length === 1)
+          "
+          class="side-pot-list"
+        >
+          <p
+            v-if="distribution.pots.some((bank) => bank.eligibleIds.length > 1)"
+            class="fine-print"
+          >
+            Чтобы разделить банк при одинаковой комбинации, отметьте всех его
+            победителей.
+          </p>
           <fieldset v-for="(bank, index) in distribution.pots" :key="bank.id">
             <legend>
               {{ index === 0 ? "Основной банк" : `Побочный банк ${index}` }} ·
@@ -981,18 +1009,14 @@ const stageName = (street: HandStreet): string => {
                 :aria-label="`Банк ${index + 1}: ${playerName(id)}`"
                 :checked="bank.winnerIds.includes(id)"
                 :disabled="bank.eligibleIds.length === 1"
-                @change="
-                  pokerStore.setHandPotWinner(
-                    tournament,
-                    bank.id,
-                    id,
-                    ($event.target as HTMLInputElement).checked,
-                  )
-                "
+                @change="onPotWinnerChange(bank.id, id, $event)"
               />{{ playerName(id) }}</label
             >
           </fieldset>
         </div>
+        <p v-if="hasSplitPot && distribution.ready" class="fine-print">
+          К начислению (фишки): {{ payoutPreview }}.
+        </p>
         <p
           v-for="(amount, id) in distribution.refunds"
           :key="id"
@@ -1035,7 +1059,11 @@ const stageName = (street: HandStreet): string => {
             :disabled="!canSettle"
             @click="closeHand"
           >
-            Завершить раздачу и начислить банк
+            {{
+              hasSplitPot
+                ? "Завершить раздачу и разделить банк"
+                : "Завершить раздачу и начислить банк"
+            }}
           </button>
           <button
             class="text-button danger-text"
